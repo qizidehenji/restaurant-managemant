@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.work.restaurant.module.member.mapper.RechargeRecordMapper">
+
+    <!-- 结果映射 -->
+    <resultMap id="RechargeRecordResultMap" type="com.work.restaurant.module.member.entity.RechargeRecord">
+        <id column="id" property="id"/>
+        <result column="member_id" property="memberId"/>
+        <result column="amount" property="amount"/>
+        <result column="recharge_time" property="rechargeTime"/>
+        <result column="pay_type" property="payType"/>
+        <result column="operator_staff_id" property="staffId"/>
+        <result column="remark" property="remark"/>
+        <!-- 关联查询字段 -->
+        <result column="member_account" property="memberAccount"/>
+        <result column="member_name" property="memberName"/>
+        <result column="staff_name" property="staffName"/>
+    </resultMap>
+
+    <!-- 插入充值记录 -->
+    <insert id="insertRechargeRecord" parameterType="com.work.restaurant.module.member.entity.RechargeRecord">
+        INSERT INTO recharge_record
+            (member_id, amount, recharge_time, pay_type, operator_staff_id, remark)
+        VALUES
+            (#{memberId}, #{amount}, #{rechargeTime}, #{payType}, #{staffId}, #{remark})
+    </insert>
+
+    <!-- 查询充值记录列表（支持多条件筛选） -->
+    <select id="selectRechargeRecords" resultMap="RechargeRecordResultMap">
+        SELECT
+        r.id,
+        r.member_id,
+        r.amount,
+        r.recharge_time,
+        r.pay_type,
+        r.operator_staff_id,
+        r.remark,
+        m.account AS member_account,
+        c.customer_name AS member_name,
+        s.staff_name AS staff_name
+        FROM recharge_record r
+        LEFT JOIN member m ON r.member_id = m.id
+        LEFT JOIN customer c ON m.source_id = c.id
+        LEFT JOIN restaurant_staff s ON r.operator_staff_id = s.id
+        <where>
+            <if test="query.memberId != null">
+                AND r.member_id = #{query.memberId}
+            </if>
+            <if test="query.memberAccount != null and query.memberAccount != ''">
+                AND m.account LIKE CONCAT('%', #{query.memberAccount}, '%')
+            </if>
+            <if test="query.payType != null and query.payType != ''">
+                AND r.pay_type = #{query.payType}
+            </if>
+            <if test="query.startTime != null">
+                AND r.recharge_time &gt;= #{query.startTime}
+            </if>
+            <if test="query.endTime != null">
+                AND r.recharge_time &lt;= #{query.endTime}
+            </if>
+        </where>
+        ORDER BY r.recharge_time DESC
+        LIMIT #{query.size} OFFSET ${(query.page - 1) * query.size}
+    </select>
+
+    <!-- 查询充值记录总数 -->
+    <select id="countRechargeRecords" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM recharge_record r
+        LEFT JOIN member m ON r.member_id = m.id
+        <where>
+            <if test="query.memberId != null">
+                AND r.member_id = #{query.memberId}
+            </if>
+            <if test="query.memberAccount != null and query.memberAccount != ''">
+                AND m.account LIKE CONCAT('%', #{query.memberAccount}, '%')
+            </if>
+            <if test="query.payType != null and query.payType != ''">
+                AND r.pay_type = #{query.payType}
+            </if>
+            <if test="query.startTime != null">
+                AND r.recharge_time &gt;= #{query.startTime}
+            </if>
+            <if test="query.endTime != null">
+                AND r.recharge_time &lt;= #{query.endTime}
+            </if>
+        </where>
+    </select>
+</mapper>

@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<!-- 对应DishMapper接口全路径 -->
+<mapper namespace="com.work.restaurant.module.dish.mapper.DishMapper">
+
+    <!-- 通用结果集映射 -->
+    <resultMap id="DishResultMap" type="com.work.restaurant.module.dish.entity.Dish">
+        <id column="id" property="id"/>
+        <result column="dish_name" property="dishName"/>
+        <result column="category_id" property="categoryId"/>
+        <result column="price" property="price"/>
+        <result column="image_url" property="imageUrl"/>
+        <result column="description" property="description"/>
+        <result column="status" property="status"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+        <result column="create_by" property="createBy"/>
+        <result column="update_by" property="updateBy"/>
+    </resultMap>
+
+    <!-- 新增菜品 -->
+    <insert id="insertDish" parameterType="com.work.restaurant.module.dish.entity.Dish">
+        INSERT INTO dish (
+            dish_name, category_id, price, image_url,
+            description, status, create_time, update_time,
+            create_by, update_by
+        ) VALUES (
+                     #{dishName}, #{categoryId}, #{price}, #{imageUrl},
+                     #{description}, #{status}, #{createTime}, #{updateTime},
+                     #{createBy}, #{updateBy}
+                 )
+    </insert>
+
+    <!-- 根据ID删除菜品 -->
+    <delete id="deleteDishById" parameterType="java.lang.Long">
+        DELETE FROM dish WHERE id = #{id}
+    </delete>
+
+    <!-- 更新菜品 -->
+    <update id="updateDish" parameterType="com.work.restaurant.module.dish.entity.Dish">
+        UPDATE dish
+        <set>
+            <if test="dishName != null and dishName != ''">
+                dish_name = #{dishName},
+            </if>
+            <if test="categoryId != null">
+                category_id = #{categoryId},
+            </if>
+            <if test="price != null">
+                price = #{price},
+            </if>
+            <if test="imageUrl != null and imageUrl != ''">
+                image_url = #{imageUrl},
+            </if>
+            <if test="description != null">
+                description = #{description},
+            </if>
+            <if test="status != null">
+                status = #{status},
+            </if>
+            update_time = #{updateTime},
+            update_by = #{updateBy}
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <!-- 根据ID查询菜品 -->
+    <select id="selectDishById" parameterType="java.lang.Long" resultMap="DishResultMap">
+        SELECT * FROM dish WHERE id = #{id}
+    </select>
+
+    <!-- 查询所有菜品 -->
+    <select id="selectAllDish" resultMap="DishResultMap">
+        SELECT * FROM dish ORDER BY create_time DESC
+    </select>
+
+    <!-- 可选：按分类查询菜品 -->
+    <select id="selectDishByCategoryId" parameterType="java.lang.Long" resultMap="DishResultMap">
+        SELECT * FROM dish WHERE category_id = #{categoryId} AND status = 1
+    </select>
+
+    <!-- Mapper XML -->
+    <select id="getDishByName" resultType="com.work.restaurant.module.dish.entity.Dish">
+        select * from dish where dish_name = #{dishName} and status = 1 limit 1
+    </select>
+
+</mapper>

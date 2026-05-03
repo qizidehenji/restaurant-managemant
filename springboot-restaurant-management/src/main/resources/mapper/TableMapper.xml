@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.work.restaurant.module.table.mapper.TableMapper">
+    <!-- 改成：只查空余（status=0）桌台 -->
+    <select id="list" resultType="com.work.restaurant.module.table.entity.TableInfo">
+        SELECT id, table_no, status
+        FROM table_info
+        WHERE status = 0
+    </select>
+
+    <select id="listUse" resultType="com.work.restaurant.module.table.entity.TableInfo">
+        SELECT id, table_no, status
+        FROM table_info
+        WHERE status = 1
+    </select>
+
+    <select id="listAll" resultType="com.work.restaurant.module.table.entity.TableInfo">
+        SELECT id, table_no, status
+        FROM table_info
+    </select>
+
+    <select id="getByTableNo" resultType="com.work.restaurant.module.table.entity.TableInfo">
+        SELECT * FROM table_info WHERE table_no = #{tableNo} LIMIT 1
+    </select>
+
+    <update id="updateStatus" parameterType="com.work.restaurant.module.table.entity.TableInfo">
+        UPDATE table_info
+        SET status = #{status}
+        WHERE id = #{id}
+    </update>
+</mapper>

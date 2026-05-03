@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.work.restaurant.module.member.mapper.MemberBillMapper">
+
+    <!-- 结果映射 -->
+    <resultMap id="memberBillMap" type="com.work.restaurant.module.member.entity.MemberBill">
+        <id column="id" property="id"/>
+        <result column="member_id" property="memberId"/>
+        <result column="type" property="type"/>
+        <result column="amount" property="amount"/>
+        <result column="before_balance" property="beforeBalance"/>
+        <result column="after_balance" property="afterBalance"/>
+        <result column="order_no" property="orderNo"/>
+        <result column="remark" property="remark"/>
+        <result column="create_time" property="createTime"/>
+    </resultMap>
+
+    <!-- 插入账单 -->
+    <insert id="insertBill" parameterType="com.work.restaurant.module.member.entity.MemberBill">
+        INSERT INTO member_bill (
+            member_id, type, amount, before_balance, after_balance, order_no, remark, create_time
+        ) VALUES (
+                     #{memberId}, #{type}, #{amount}, #{beforeBalance}, #{afterBalance}, #{orderNo}, #{remark}, #{createTime}
+                 )
+    </insert>
+
+    <!-- 根据会员ID查询账单列表 -->
+    <select id="getBillListByMemberId" resultMap="memberBillMap">
+        SELECT * FROM member_bill
+        WHERE member_id = #{memberId}
+        ORDER BY create_time DESC
+    </select>
+
+</mapper>

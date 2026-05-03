@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.work.restaurant.module.member.mapper.CustomerConsumeRecordMapper">
+
+    <insert id="insert" parameterType="com.work.restaurant.module.member.entity.CustomerConsumeRecord">
+        INSERT INTO customer_consume_record
+            (member_id, order_id, consume_amount, consume_time, points_added)
+        VALUES
+            (#{memberId}, #{orderId}, #{consumeAmount}, #{consumeTime}, #{pointsAdded})
+    </insert>
+
+</mapper>

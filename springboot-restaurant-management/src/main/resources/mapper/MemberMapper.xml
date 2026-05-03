@@ -1,0 +1,212 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.work.restaurant.module.member.mapper.MemberMapper">
+
+    <resultMap id="MemberResultMap" type="com.work.restaurant.module.member.entity.Member">
+        <id column="id" property="id"/>
+        <result column="account" property="account"/>
+        <result column="phone" property="phone"/>
+        <result column="password" property="password"/>
+        <result column="points" property="points"/>
+        <result column="level_id" property="levelId"/>
+        <result column="user_type" property="userType"/>
+        <result column="source_id" property="sourceId"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+        <result column="balance" property="balance"/>
+        <result column="status" property="status"/>
+        <result column="cancel_time" property="cancelTime"/>
+        <result column="cancel_reason" property="cancelReason"/>
+        <result column="levelName" property="levelName"/>
+        <result column="discountRate" property="discountRate"/>
+        <result column="customer_name" property="customerName"/>
+    </resultMap>
+
+    <select id="list" resultMap="MemberResultMap">
+        SELECT * FROM member
+    </select>
+
+    <select id="listAllCustomer" resultMap="MemberResultMap">
+        SELECT DISTINCT
+            ms.id,
+            ms.account,
+            ms.phone,
+            ms.points,
+            ms.balance,
+            ms.status,
+            ms.create_time,
+            cs.customer_name,
+            mlr.level_name AS levelName,
+            mlr.discount_rate AS discountRate
+        FROM member ms
+                 LEFT JOIN customer cs ON ms.id = cs.member_id
+                 LEFT JOIN member_level_rule mlr ON ms.level_id = mlr.id
+        WHERE ms.user_type = 'CUSTOMER' AND ms.status = 1
+        ORDER BY ms.create_time DESC
+    </select>
+
+    <select id="listAllCustomerWithSearch" resultMap="MemberResultMap">
+        SELECT DISTINCT
+        ms.id,
+        ms.account,
+        ms.phone,
+        ms.points,
+        ms.balance,
+        ms.status,
+        ms.create_time,
+        cs.customer_name,
+        mlr.level_name AS levelName,
+        mlr.discount_rate AS discountRate
+        FROM member ms
+        LEFT JOIN customer cs ON ms.id = cs.member_id
+        LEFT JOIN member_level_rule mlr ON ms.level_id = mlr.id
+        WHERE ms.user_type = 'CUSTOMER' AND ms.status = 1
+        <if test="memberAccount != null and memberAccount != ''">
+            AND (ms.account LIKE CONCAT('%', #{memberAccount}, '%') OR ms.phone LIKE CONCAT('%', #{memberAccount}, '%'))
+        </if>
+        <if test="memberName != null and memberName != ''">
+            AND cs.customer_name LIKE CONCAT('%', #{memberName}, '%')
+        </if>
+        <if test="phone != null and phone != ''">
+            AND ms.phone LIKE CONCAT('%', #{phone}, '%')
+        </if>
+        <if test="minBalance != null">
+            AND ms.balance &gt;= #{minBalance}
+        </if>
+        <if test="maxBalance != null">
+            AND ms.balance &lt;= #{maxBalance}
+        </if>
+        ORDER BY ms.create_time DESC
+    </select>
+
+    <select id="listAllStaff" resultMap="MemberResultMap">
+        SELECT
+            ms.*,
+            rs.staff_name,
+            rs.role,
+            rs.phone AS staff_phone,
+            rs.leave_time
+        FROM member ms
+                 INNER JOIN restaurant_staff rs
+                            ON ms.account = rs.staff_account
+        WHERE
+            ms.user_type = 'STAFF'
+          AND rs.status = 1
+        ORDER BY ms.create_time DESC
+    </select>
+
+    <select id="selectMemberByCustomerId" resultMap="MemberResultMap">
+        select * from member where account = #{customerId}
+    </select>
+
+    <insert id="insertMember" parameterType="com.work.restaurant.module.member.entity.Member"
+            useGeneratedKeys="true"
+            keyProperty="id">
+        insert into member(account,phone,password,points,level_id,user_type,source_id,status,balance)
+        values(#{account},#{phone},#{password},#{points},#{levelId},#{userType},#{sourceId},#{status},#{balance})
+    </insert>
+
+    <update id="updateMember" parameterType="com.work.restaurant.module.member.entity.Member">
+        update member
+        set points=#{points}, level_id=#{levelId}
+        where id=#{id}
+    </update>
+
+    <select id="selectById" resultMap="MemberResultMap">
+        SELECT
+            m.*,
+            r.level_name AS levelName,
+            r.discount_rate AS discountRate
+        FROM member m
+                 LEFT JOIN member_level_rule r
+                           ON m.points >= r.min_points
+                               AND (m.points &lt;= r.max_points OR r.max_points IS NULL)
+        WHERE m.id = #{id}
+    </select>
+
+    <select id="selectByAccountOrPhone" resultMap="MemberResultMap">
+        select * from member
+        <where>
+            <if test="account != null and account != ''">
+                account = #{account}
+            </if>
+            <if test="phone != null and phone != ''">
+                OR phone = #{phone}
+            </if>
+        </where>
+        limit 1
+    </select>
+
+    <select id="login" resultMap="MemberResultMap">
+        SELECT * FROM member
+        WHERE (account=#{username} OR phone=#{username})
+          AND password=#{password}
+        LIMIT 1
+    </select>
+
+    <select id="selectByAccount" resultMap="MemberResultMap">
+        SELECT * FROM member
+        WHERE account = #{account}
+          AND status = 1
+          AND user_type = 'CUSTOMER'
+        LIMIT 1
+    </select>
+
+    <select id="selectByPhone" resultMap="MemberResultMap">
+        SELECT * FROM member
+        WHERE phone = #{phone}
+          AND status = 1
+          AND user_type = 'CUSTOMER'
+        LIMIT 1
+    </select>
+
+    <select id="selectByAccountOrPhoneAndStatus" resultMap="MemberResultMap">
+        SELECT * FROM member
+        WHERE (account = #{account} OR phone = #{phone})
+          AND status = #{status} LIMIT 1
+    </select>
+
+    <update id="updateBalance">
+        UPDATE member
+        SET balance = #{newBalance}
+        WHERE id = #{memberId}
+    </update>
+
+    <update id="updateById" parameterType="com.work.restaurant.module.member.entity.Member">
+        UPDATE member
+        SET status = #{status},
+            cancel_time = #{cancelTime},
+            cancel_reason = #{cancelReason},
+            points = #{points},
+            level_id = #{levelId},
+            balance = #{balance},
+            update_time = NOW()
+        WHERE id = #{id}
+    </update>
+
+    <insert id="insert" parameterType="com.work.restaurant.module.member.entity.Member"
+            useGeneratedKeys="true"
+            keyProperty="id"
+            keyColumn="id">
+        INSERT INTO member(account,phone,password,user_type,source_id,points,balance,status)
+        VALUES(#{account},#{phone},#{password},#{userType},#{sourceId},#{points},#{balance},#{status})
+    </insert>
+
+    <select id="getMemberDiscountByMemberId" resultType="java.math.BigDecimal">
+        SELECT mlr.discount_rate
+        FROM member m
+                 LEFT JOIN member_level_rule mlr
+                           ON m.points BETWEEN mlr.min_points AND mlr.max_points
+        WHERE m.id = #{memberId}
+    </select>
+
+    <update id="updatePassword">
+        UPDATE member
+        SET password = #{password},
+            update_time = NOW()
+        WHERE id = #{id}
+    </update>
+
+</mapper>

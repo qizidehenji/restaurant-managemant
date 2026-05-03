@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.work.restaurant.module.payment.mapper.PayRecordMapper">
+
+    <insert id="insert" parameterType="com.work.restaurant.module.payment.entity.PayRecord">
+        INSERT INTO pay_record (
+            table_no,
+            order_no,
+            original_amount,
+            discount_amount,
+            actual_pay,
+            pay_type,
+            member_id,
+            is_member,
+            pay_time,
+            cashier_id
+        ) VALUES (
+                     #{tableNo},
+                     #{orderNo},
+                     #{originalAmount},
+                     #{discountAmount},
+                     #{actualPay},
+                     #{payType},
+                     #{memberId},
+                     #{isMember},
+                     #{payTime},
+                     #{cashierId}
+                 )
+    </insert>
+
+    <select id="listPayRecord" resultType="com.work.restaurant.module.payment.entity.PayRecord">
+        SELECT
+        id,
+        table_no        tableNo,
+        order_no        orderNo,
+        original_amount originalAmount,
+        discount_amount discountAmount,
+        actual_pay      actualPay,
+        pay_type        payType,
+        member_id       memberId,
+        is_member       isMember,
+        pay_time        payTime,
+        cashier_id      cashierId
+        FROM pay_record
+        <where>
+            <if test="tableNo != null and tableNo != ''">
+                AND table_no = #{tableNo}
+            </if>
+            <if test="payType != null and payType != ''">
+                AND pay_type = #{payType}
+            </if>
+            <if test="isMember != null">
+                AND is_member = #{isMember}
+            </if>
+            <if test="startTime != null">
+                AND pay_time >= #{startTime}
+            </if>
+            <if test="endTime != null">
+                AND pay_time &lt;= #{endTime}
+            </if>
+        </where>
+        ORDER BY pay_time DESC
+    </select>
+
+</mapper>

@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.work.restaurant.module.member.mapper.CustomerMapper">
+
+    <resultMap id="CustomerResultMap" type="com.work.restaurant.module.member.entity.Customer">
+        <id column="id" property="id"/>
+        <result column="customer_account" property="customerAccount"/>
+        <result column="password" property="password"/>
+        <result column="customer_name" property="customerName"/>
+        <result column="phone" property="phone"/>
+        <result column="status" property="status"/>
+        <result column="member_id" property="memberId"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+        <result column="cancel_time" property="cancelTime"/>
+    </resultMap>
+
+    <insert id="insertCustomerToCustomerTable" parameterType="com.work.restaurant.module.member.entity.Customer"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO customer(customer_account, password, customer_name, phone, status)
+        VALUES(#{customerAccount}, #{password}, #{customerName}, #{phone}, #{status})
+    </insert>
+
+    <update id="updateCustomerMemberId">
+        UPDATE customer SET member_id = #{memberId} WHERE id = #{id}
+    </update>
+
+    <select id="selectById" resultMap="CustomerResultMap">
+        SELECT * FROM customer WHERE id = #{id}
+    </select>
+
+    <select id="selectByMemberId" resultMap="CustomerResultMap">
+        SELECT * FROM customer WHERE member_id = #{memberId}
+    </select>
+
+    <select id="checkPhoneExist" resultType="java.lang.Integer">
+        SELECT COUNT(*) FROM customer WHERE phone = #{phone}
+    </select>
+
+    <select id="checkAccountExist" resultType="java.lang.Integer">
+        SELECT COUNT(*) FROM customer WHERE customer_account = #{account}
+    </select>
+
+    <update id="updateCustomerStatus">
+        UPDATE customer
+        SET status = #{status},
+            cancel_time = #{cancelTime},
+            update_time = #{updateTime}
+        WHERE id = #{id}
+    </update>
+
+    <update id="updatePassword">
+        UPDATE customer
+        SET password = #{password},
+            update_time = NOW()
+        WHERE id = #{id}
+    </update>
+
+</mapper>

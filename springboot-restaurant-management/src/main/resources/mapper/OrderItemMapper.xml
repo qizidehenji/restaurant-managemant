@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.work.restaurant.module.order.mapper.OrderItemMapper">
+
+    <!-- 单笔插入 -->
+    <insert id="insert" parameterType="com.work.restaurant.module.order.entity.OrderItem">
+        insert into order_item (order_id, dish_id, dish_name, price, quantity)
+        values (#{orderId}, #{dishId}, #{dishName}, #{price}, #{quantity})
+    </insert>
+
+
+    <insert id="batchInsert" parameterType="java.util.List">
+        insert into order_item (order_id, dish_id, dish_name, price, quantity)
+        values
+        <foreach collection="list" item="item" separator=",">
+            (#{item.orderId}, #{item.dishId}, #{item.dishName}, #{item.price}, #{item.quantity})
+        </foreach>
+    </insert>
+
+    <select id="findByOrderId" parameterType="java.lang.Long" resultType="com.work.restaurant.module.order.entity.OrderItem">
+        select * from order_item where order_id = #{orderId}
+    </select>
+    <!-- 根据业务订单号orderNo查询订单明细（最终正确版） -->
+    <select id="findByOrderNo" parameterType="java.lang.String" resultType="com.work.restaurant.module.order.entity.OrderItem">
+        SELECT oi.*
+        FROM order_item oi
+                 INNER JOIN order_info oinfo
+                            ON oi.order_id = oinfo.id
+        WHERE oinfo.order_no = #{orderNo}
+    </select>
+
+</mapper>
