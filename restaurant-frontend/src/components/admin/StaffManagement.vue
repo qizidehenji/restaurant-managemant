@@ -34,7 +34,11 @@
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column prop="createTime" label="入职时间" width="180" />
+      <el-table-column label="入职时间" width="180">
+        <template #default="scope">
+          {{ formatDateTime(scope.row.createTime) }}
+        </template>
+      </el-table-column>
       <el-table-column label="操作" width="150">
         <template #default="scope">
           <el-button
@@ -84,9 +88,11 @@
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { getStaffList, addStaff, deleteStaff } from '@/api/staff'
+import { formatChinaDateTime } from '@/utils/datetime'
 
 const staffList = ref([])
 const staffDialogVisible = ref(false)
+const formatDateTime = (value) => formatChinaDateTime(value)
 
 const staffForm = reactive({ username: '', staffName: '', phone: '', password: '', role: 'WAITER' })
 

@@ -2,7 +2,6 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.work.restaurant.module.order.mapper.OrderMapper">
 
-    <!-- 完整结果映射 -->
     <resultMap id="OrderResultMap" type="com.work.restaurant.module.order.entity.OrderInfo">
         <id column="id" property="id"/>
         <result column="order_no" property="orderNo"/>
@@ -13,89 +12,127 @@
         <result column="order_status" property="orderStatus"/>
         <result column="pay_type" property="payType"/>
         <result column="create_time" property="createTime"/>
+        <result column="order_remark" property="orderRemark"/>
+        <result column="remind_count" property="remindCount"/>
+        <result column="last_remind_time" property="lastRemindTime"/>
+        <result column="last_remind_by" property="lastRemindBy"/>
+        <result column="cashier_id" property="cashierId"/>
+        <result column="pay_time" property="payTime"/>
         <result column="points_added" property="pointsAdded"/>
         <result column="start_time" property="startTime"/>
         <result column="complete_time" property="completeTime"/>
     </resultMap>
 
-    <!-- 1. 新增订单 -->
     <insert id="insert" parameterType="com.work.restaurant.module.order.entity.OrderInfo"
-            useGeneratedKeys="true"
-            keyProperty="id">
+            useGeneratedKeys="true" keyProperty="id">
         insert into order_info (
-            order_no, table_no, member_id, total_amount,
-            order_status, pay_type, create_time
+            order_no, table_no, member_id, total_amount, order_status, pay_type, create_time,
+            order_remark, remind_count, last_remind_time, last_remind_by
         )
         values (
-                   #{orderNo}, #{tableNo}, #{memberId}, #{totalAmount},
-                   #{orderStatus}, #{payType}, #{createTime}
-               )
+            #{orderNo}, #{tableNo}, #{memberId}, #{totalAmount}, #{orderStatus}, #{payType}, #{createTime},
+            #{orderRemark}, #{remindCount}, #{lastRemindTime}, #{lastRemindBy}
+        )
     </insert>
 
-    <!-- 2. 支付更新（包含 actual_pay 打折金额） -->
     <update id="updatePay" parameterType="com.work.restaurant.module.order.entity.OrderInfo">
         update order_info
-        set
-            member_id = #{memberId},
+        set member_id = #{memberId},
             order_status = #{orderStatus},
             pay_type = #{payType},
             actual_pay = #{actualPay},
             cashier_id = #{cashierId},
             pay_time = #{payTime},
-            points_added = #{pointsAdded}
+            points_added = #{pointsAdded},
+            remind_count = #{remindCount},
+            last_remind_time = #{lastRemindTime},
+            last_remind_by = #{lastRemindBy}
         where id = #{id}
     </update>
 
-    <!-- 3. 根据订单号查询 -->
     <select id="findByOrderNo" resultMap="OrderResultMap">
         select * from order_info where order_no = #{oid}
     </select>
 
-    <!-- 4. 查询所有订单 -->
     <select id="list" resultMap="OrderResultMap">
         select * from order_info order by create_time desc
     </select>
 
-    <!-- 5. 查询我的订单 -->
-    <select id="getMyOrders" resultMap="OrderResultMap">
-        select * from order_info where member_id = #{uid} order by create_time desc
-    </select>
-
-    <!-- 6. 根据桌台查未支付订单（追加菜品用） -->
-    <select id="getUnPaidOrderByTableNo" resultMap="OrderResultMap">
+    <select id="listByTableNo" resultMap="OrderResultMap">
         select * from order_info
         where table_no = #{tableNo}
-          and order_status in ('0', '1', '2', '3', '4')
+        order by create_time desc
+    </select>
+
+    <select id="getMyOrders" resultMap="OrderResultMap">
+        select * from order_info
+        where member_id = #{uid}
+        order by create_time desc
+    </select>
+
+    <select id="getAppendableOrderByTableNo" resultMap="OrderResultMap">
+        select *
+        from order_info
+        where table_no = #{tableNo}
+          and order_status = '0'
+        order by create_time desc
         limit 1
     </select>
 
-    <!-- 7. 查询桌台所有未支付订单（结账用） -->
     <select id="listUnPaidByTableNo" resultMap="OrderResultMap">
-        select * from order_info
+        select *
+        from order_info
         where table_no = #{tableNo}
           and order_status in ('0', '2', '4')
+        order by create_time asc
+    </select>
+
+    <select id="countActiveOrdersByTableNo" resultType="java.lang.Long">
+        select count(1)
+        from order_info
+        where table_no = #{tableNo}
+          and order_status != '5'
     </select>
 
     <update id="updateOrder" parameterType="com.work.restaurant.module.order.entity.OrderInfo">
-        UPDATE order_info
-        SET total_amount = #{totalAmount}
-        WHERE id = #{id}
+        update order_info
+        set total_amount = #{totalAmount},
+            member_id = #{memberId},
+            order_remark = #{orderRemark}
+        where id = #{id}
     </update>
 
-    <!-- 8. 更新订单状态 -->
     <update id="updateStatus">
         update order_info
         set order_status = #{status}
         where order_no = #{orderNo}
     </update>
 
-    <!-- 9. 更新订单状态和时间 -->
     <update id="updateOrderWithTime" parameterType="com.work.restaurant.module.order.entity.OrderInfo">
         update order_info
         set order_status = #{orderStatus},
             start_time = #{startTime},
-            complete_time = #{completeTime}
-        where order_no = #{orderNo}
+            complete_time = #{completeTime},
+            remind_count = #{remindCount},
+            last_remind_time = #{lastRemindTime},
+            last_remind_by = #{lastRemindBy}
+        where id = #{id}
     </update>
+
+    <update id="updateReminder" parameterType="com.work.restaurant.module.order.entity.OrderInfo">
+        update order_info
+        set remind_count = #{remindCount},
+            last_remind_time = #{lastRemindTime},
+            last_remind_by = #{lastRemindBy}
+        where id = #{id}
+    </update>
+
+    <select id="listActiveReminders" resultMap="OrderResultMap">
+        select *
+        from order_info
+        where remind_count &gt; 0
+          and order_status in ('0', '1', '2', '3')
+        order by last_remind_time desc, create_time desc
+    </select>
 
 </mapper>

@@ -40,7 +40,11 @@
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column prop="createTime" label="注册时间" width="180" />
+      <el-table-column label="注册时间" width="180">
+        <template #default="scope">
+          {{ formatDateTime(scope.row.createTime) }}
+        </template>
+      </el-table-column>
       <el-table-column label="操作" width="150">
         <template #default="scope">
           <el-button
@@ -94,12 +98,14 @@ import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus } from '@element-plus/icons-vue'
 import { getCustomerList, addCustomer, deleteCustomer } from '@/api/customer'
+import { formatChinaDateTime } from '@/utils/datetime'
 
 const customerList = ref([])
 const customerDialogVisible = ref(false)
 const currentPage = ref(1)
 const pageSize = ref(10)
 const total = ref(0)
+const formatDateTime = (value) => formatChinaDateTime(value)
 
 const customerForm = reactive({ customerName: '', phone: '', password: '', levelId: 1 })
 

@@ -106,8 +106,7 @@ public class AuthInterceptor implements HandlerInterceptor {
                 || uri.equals("/login")
                 || uri.equals("/register")
                 || uri.equals("/admin/password/upgrade-all")
-                || uri.equals("/member/register/customer")
-                || uri.equals("/member/register/staff");
+                || uri.equals("/member/register/customer");
     }
 
     private boolean hasPermission(String role, String uri) {
@@ -118,6 +117,7 @@ public class AuthInterceptor implements HandlerInterceptor {
             return uri.startsWith("/member/query")
                     || uri.startsWith("/member/updatePoints")
                     || uri.startsWith("/order/")
+                    || uri.startsWith("/business/status")
                     || uri.startsWith("/table/")
                     || uri.startsWith("/dish/list")
                     || uri.startsWith("/orderitem/list")
@@ -132,7 +132,11 @@ public class AuthInterceptor implements HandlerInterceptor {
                     || uri.startsWith("/member/listStaff");
         }
         if ("WAITER".equals(role)) {
-            return uri.startsWith("/table/")
+            return uri.startsWith("/business/status")
+                    || uri.startsWith("/order/reminders")
+                    || uri.startsWith("/order/remind")
+                    || uri.startsWith("/order/clearRemind")
+                    || uri.startsWith("/table/")
                     || uri.startsWith("/order/create")
                     || uri.startsWith("/order/list")
                     || uri.startsWith("/orderitem/list")
@@ -143,7 +147,10 @@ public class AuthInterceptor implements HandlerInterceptor {
                     || uri.startsWith("/memberwallet/wallet");
         }
         if ("KITCHEN".equals(role)) {
-            return uri.startsWith("/order/kitchen")
+            return uri.startsWith("/business/status")
+                    || uri.startsWith("/order/reminders")
+                    || uri.startsWith("/order/clearRemind")
+                    || uri.startsWith("/order/kitchen")
                     || uri.startsWith("/dish/list")
                     || uri.startsWith("/order/my")
                     || uri.startsWith("/order/list")
@@ -153,7 +160,9 @@ public class AuthInterceptor implements HandlerInterceptor {
                     || uri.startsWith("/memberwallet/wallet");
         }
         if ("CUSTOMER".equals(role)) {
-            return uri.startsWith("/member/myInfo")
+            return uri.startsWith("/business/status")
+                    || uri.startsWith("/order/remind")
+                    || uri.startsWith("/member/myInfo")
                     || uri.startsWith("/memberwallet/wallet")
                     || uri.startsWith("/memberwallet/recharge")
                     || uri.startsWith("/order/my")

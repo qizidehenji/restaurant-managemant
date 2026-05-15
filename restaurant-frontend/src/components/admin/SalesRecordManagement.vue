@@ -155,6 +155,7 @@
 import { ref, reactive, onMounted, computed } from 'vue'
 import { ElMessage } from 'element-plus'
 import request from '@/api/request'
+import { formatChinaDateTime } from '@/utils/datetime'
 
 const loading = ref(false)
 const salesList = ref([])
@@ -337,15 +338,7 @@ const getPayTypeTag = (payType) => {
 
 // 格式化日期时间
 const formatDateTime = (dateTime) => {
-  if (!dateTime) return '-'
-  const date = new Date(dateTime)
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  const hours = String(date.getHours()).padStart(2, '0')
-  const minutes = String(date.getMinutes()).padStart(2, '0')
-  const seconds = String(date.getSeconds()).padStart(2, '0')
-  return `${year}-${month}-${day} ${hours}:${minutes}:${seconds}`
+  return formatChinaDateTime(dateTime)
 }
 
 onMounted(() => {

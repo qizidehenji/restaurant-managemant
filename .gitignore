@@ -23,6 +23,20 @@ logs/
 .env
 .env.local
 .env.*.local
+*.env
+
+# 本地私有配置
+**/application-local.yml
+**/application-local.yaml
+**/application-dev.yml
+**/application-dev.yaml
+**/.env
+**/.env.local
+
+# 运行日志/临时输出
+*.out
+*.out.log
+boot.out.log
 
 # Maven
 target/

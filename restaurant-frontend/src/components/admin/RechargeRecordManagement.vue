@@ -99,6 +99,7 @@
 import { ref, reactive, onMounted, computed } from 'vue'
 import { ElMessage } from 'element-plus'
 import { memberWalletApi } from '@/api/staff'
+import { formatChinaDateTime } from '@/utils/datetime'
 
 const rechargeList = ref([])
 const currentPage = ref(1)
@@ -114,16 +115,7 @@ const searchForm = reactive({
 
 // 格式化时间
 const formatTime = (timeStr) => {
-  if (!timeStr) return '-'
-  const date = new Date(timeStr)
-  return date.toLocaleString('zh-CN', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit'
-  })
+  return formatChinaDateTime(timeStr)
 }
 
 // 前端过滤数据 - 支持所有字段模糊搜索

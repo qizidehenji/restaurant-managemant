@@ -1,6 +1,7 @@
 package com.work.restaurant.module.order.service.impl;
 
 import com.work.restaurant.common.UserContext;
+import com.work.restaurant.module.business.service.BusinessStatusService;
 import com.work.restaurant.module.dish.entity.Dish;
 import com.work.restaurant.module.dish.mapper.DishMapper;
 import com.work.restaurant.module.member.entity.CustomerConsumeRecord;
@@ -27,7 +28,9 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 
@@ -50,101 +53,98 @@ public class OrderServiceImpl implements OrderService {
     private PayRecordMapper payRecordMapper;
     @Resource
     private CustomerConsumeRecordMapper customerConsumeRecordMapper;
+    @Resource
+    private BusinessStatusService businessStatusService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public OrderInfo create(OrderDTO dto) {
+        businessStatusService.ensureOrderingAllowed();
+
         String tableNo = dto.getTableNo();
         List<OrderDTO.DishItem> dishList = dto.getDishList();
-
         String role = UserContext.getRole();
         Long userId = UserContext.getUserId();
+        String incomingRemark = normalizeRemark(dto.getRemark());
 
+        if (StringUtils.isBlank(tableNo)) {
+            throw new RuntimeException("桌台号不能为空");
+        }
+        if (CollectionUtils.isEmpty(dishList)) {
+            throw new RuntimeException("请至少选择一道菜品");
+        }
         if ("CUSTOMER".equals(role) && userId == null) {
             throw new RuntimeException("顾客请先登录");
         }
 
-        OrderInfo existOrder = orderMapper.getUnPaidOrderByTableNo(tableNo);
+        List<OrderInfo> tableOrders = orderMapper.listByTableNo(tableNo);
+        List<OrderInfo> activeOrders = tableOrders.stream()
+                .filter(this::isActiveOrder)
+                .toList();
+
+        if ("CUSTOMER".equals(role) && !canCustomerUseTable(activeOrders, userId)) {
+            throw new RuntimeException("该桌台正在使用中，仅当前占用顾客可继续加单");
+        }
+
+        OrderInfo appendableOrder = orderMapper.getAppendableOrderByTableNo(tableNo);
         BigDecimal totalAll = BigDecimal.ZERO;
 
         for (OrderDTO.DishItem item : dishList) {
-            String dishName = item.getDishName();
-            Integer num = item.getQuantity();
-
-            Dish dish = getDishByName(dishName);
-            if (dish == null) {
-                throw new RuntimeException("菜品不存在：" + dishName);
+            Dish dish = getDishByName(item.getDishName());
+            Integer quantity = item.getQuantity();
+            if (quantity == null || quantity <= 0) {
+                throw new RuntimeException("菜品数量必须大于 0");
             }
 
-            OrderItem orderItem = new OrderItem();
-            orderItem.setDishId(dish.getId());
-            orderItem.setDishName(dish.getDishName());
-            orderItem.setPrice(dish.getPrice());
-            orderItem.setQuantity(num);
-
-            BigDecimal itemTotal = dish.getPrice().multiply(BigDecimal.valueOf(num));
+            BigDecimal itemTotal = dish.getPrice().multiply(BigDecimal.valueOf(quantity));
             totalAll = totalAll.add(itemTotal);
 
-            if (existOrder != null) {
-                orderItem.setOrderId(existOrder.getId());
+            if (appendableOrder != null) {
+                OrderItem orderItem = new OrderItem();
+                orderItem.setOrderId(appendableOrder.getId());
+                orderItem.setDishId(dish.getId());
+                orderItem.setDishName(dish.getDishName());
+                orderItem.setPrice(dish.getPrice());
+                orderItem.setQuantity(quantity);
                 orderItemMapper.insert(orderItem);
             }
         }
 
-        if (existOrder != null) {
-            existOrder.setTotalAmount(existOrder.getTotalAmount().add(totalAll));
-
-            if ("CUSTOMER".equals(role) && existOrder.getMemberId() == null) {
-                existOrder.setMemberId(userId);
+        if (appendableOrder != null) {
+            appendableOrder.setTotalAmount(appendableOrder.getTotalAmount().add(totalAll));
+            if ("CUSTOMER".equals(role) && appendableOrder.getMemberId() == null) {
+                appendableOrder.setMemberId(userId);
             }
-
-            orderMapper.updateOrder(existOrder);
-
-            TableInfo table = tableMapper.getByTableNo(tableNo);
-            if (table != null && table.getStatus() == 0) {
-                table.setStatus(1);
-                tableMapper.updateStatus(table);
-            }
-
-            return existOrder;
+            appendableOrder.setOrderRemark(mergeRemark(appendableOrder.getOrderRemark(), incomingRemark));
+            orderMapper.updateOrder(appendableOrder);
+            occupyTable(tableNo);
+            return appendableOrder;
         }
 
-        String orderNo = IdUtil.getUUID();
         OrderInfo newOrder = new OrderInfo();
-        newOrder.setOrderNo(orderNo);
+        newOrder.setOrderNo(IdUtil.getUUID());
         newOrder.setTableNo(tableNo);
         newOrder.setOrderStatus("0");
         newOrder.setTotalAmount(totalAll);
         newOrder.setCreateTime(new Date());
-
-        if ("CUSTOMER".equals(role)) {
-            newOrder.setMemberId(userId);
-        } else {
-            newOrder.setMemberId(null);
-        }
+        newOrder.setOrderRemark(incomingRemark);
+        newOrder.setRemindCount(0);
+        newOrder.setMemberId("CUSTOMER".equals(role) ? userId : null);
 
         orderMapper.insert(newOrder);
-        Long orderId = newOrder.getId();
 
         for (OrderDTO.DishItem item : dishList) {
             Dish dish = getDishByName(item.getDishName());
-
             OrderItem orderItem = new OrderItem();
-            orderItem.setOrderId(orderId);
+            orderItem.setOrderId(newOrder.getId());
             orderItem.setDishId(dish.getId());
             orderItem.setDishName(dish.getDishName());
             orderItem.setPrice(dish.getPrice());
             orderItem.setQuantity(item.getQuantity());
-
             orderItemMapper.insert(orderItem);
         }
 
-        TableInfo table = tableMapper.getByTableNo(tableNo);
-        if (table != null) {
-            table.setStatus(1);
-            tableMapper.updateStatus(table);
-        }
-
+        occupyTable(tableNo);
         return newOrder;
     }
 
@@ -162,24 +162,7 @@ public class OrderServiceImpl implements OrderService {
 
         String role = UserContext.getRole();
         Long userId = UserContext.getUserId();
-        Member member = null;
-
-        if (StringUtils.isNotBlank(username)) {
-            member = memberMapper.selectByAccountOrPhone(username, username);
-
-            if (member != null && !"CUSTOMER".equals(member.getUserType())) {
-                System.out.println("警告：账号 " + username + " 不是顾客账号，将作为非会员处理");
-                member = null;
-            }
-
-            if (member == null) {
-                System.out.println("提示：未找到会员 " + username + "，将作为非会员处理");
-            }
-        } else {
-            if ("CUSTOMER".equals(role) && userId != null) {
-                member = memberMapper.selectById(userId);
-            }
-        }
+        Member member = resolveMember(role, userId, username);
 
         BigDecimal discountRate = BigDecimal.ONE;
         if (member != null) {
@@ -189,9 +172,11 @@ public class OrderServiceImpl implements OrderService {
             }
         }
 
-        BigDecimal finalPayAmount = originalTotal.multiply(discountRate);
+        BigDecimal finalPayAmount = originalTotal.multiply(discountRate).setScale(2, RoundingMode.HALF_UP);
         Integer pointsAdded = originalTotal.intValue();
         LocalDateTime payTime = LocalDateTime.now();
+        List<BigDecimal> actualPayShares = allocateActualPay(unPaidList, originalTotal, finalPayAmount);
+        List<Integer> pointShares = allocatePointShares(unPaidList, originalTotal, pointsAdded);
 
         if ("BALANCE".equals(payType)) {
             if (member == null) {
@@ -216,25 +201,29 @@ public class OrderServiceImpl implements OrderService {
             memberBillMapper.insertBill(balanceBill);
         }
 
-        for (OrderInfo order : unPaidList) {
+        for (int i = 0; i < unPaidList.size(); i++) {
+            OrderInfo order = unPaidList.get(i);
             if (member != null) {
                 order.setMemberId(member.getId());
             }
 
-            String currentStatus = order.getOrderStatus();
-            if ("0".equals(currentStatus)) {
-                order.setOrderStatus("1");
-            } else if ("2".equals(currentStatus)) {
-                order.setOrderStatus("3");
-            } else if ("4".equals(currentStatus)) {
-                order.setOrderStatus("5");
+            switch (StringUtils.defaultString(order.getOrderStatus())) {
+                case "0" -> order.setOrderStatus("1");
+                case "2" -> order.setOrderStatus("3");
+                case "4" -> {
+                    order.setOrderStatus("5");
+                    order.setRemindCount(0);
+                    order.setLastRemindTime(null);
+                    order.setLastRemindBy(null);
+                }
+                default -> {
+                }
             }
 
             order.setPayType(payType);
-            order.setActualPay(finalPayAmount);
+            order.setActualPay(actualPayShares.get(i));
             order.setPayTime(payTime);
-            order.setPointsAdded(pointsAdded);
-
+            order.setPointsAdded(pointShares.get(i));
             if (!"CUSTOMER".equals(role)) {
                 order.setCashierId(userId);
             }
@@ -276,7 +265,6 @@ public class OrderServiceImpl implements OrderService {
         payRecord.setPayType(payType);
         payRecord.setPayTime(payTime);
         payRecord.setCashierId(userId);
-
         if (member != null) {
             payRecord.setMemberId(member.getId());
             payRecord.setIsMember(1);
@@ -284,48 +272,16 @@ public class OrderServiceImpl implements OrderService {
             payRecord.setMemberId(null);
             payRecord.setIsMember(0);
         }
-
         payRecordMapper.insert(payRecord);
 
-        System.out.println("=== 支付完成 ===");
-        System.out.println("桌号: " + tableNo);
-        System.out.println("支付方式: " + payType);
-        System.out.println("是否会员: " + (member != null ? "是" : "否"));
-        System.out.println("订单数量: " + unPaidList.size());
-
-        boolean shouldReleaseTable = false;
-        for (OrderInfo order : unPaidList) {
-            if ("5".equals(order.getOrderStatus())) {
-                shouldReleaseTable = true;
-                break;
-            }
-        }
-
-        if (shouldReleaseTable) {
-            System.out.println("========================================");
-            System.out.println("检测到订单状态为5，开始释放桌台...");
-            System.out.println("桌号: " + tableNo);
-
-            TableInfo table = tableMapper.getByTableNo(tableNo);
-            if (table != null) {
-                System.out.println("找到桌台记录:");
-                System.out.println("  - 桌台ID: " + table.getId());
-                System.out.println("  - 当前状态: " + table.getStatus() + " (0=空闲, 1=占用)");
-
-                table.setStatus(0);
-                int result = tableMapper.updateStatus(table);
-                System.out.println("SQL执行结果: " + result + " 行受影响");
-                System.out.println("✓ 桌台释放成功！新状态: 0 (空闲)");
-                System.out.println("========================================");
-            } else {
-                System.err.println("✗ 错误：未找到桌台 " + tableNo);
-                System.err.println("========================================");
-            }
-        }
+        releaseTableIfNoActiveOrders(tableNo);
     }
 
     @Override
-    public List<OrderInfo> list() {
+    public List<OrderInfo> list(String tableNo) {
+        if (StringUtils.isNotBlank(tableNo)) {
+            return orderMapper.listByTableNo(tableNo);
+        }
         return orderMapper.list();
     }
 
@@ -333,8 +289,7 @@ public class OrderServiceImpl implements OrderService {
     public List<OrderInfo> getMyOrders(Long uid) {
         List<OrderInfo> orderList = orderMapper.getMyOrders(Math.toIntExact(uid));
         for (OrderInfo order : orderList) {
-            List<OrderItem> itemList = orderItemMapper.findByOrderId(order.getId());
-            order.setItemList(itemList);
+            order.setItemList(orderItemMapper.findByOrderId(order.getId()));
         }
         return orderList;
     }
@@ -348,81 +303,190 @@ public class OrderServiceImpl implements OrderService {
         }
 
         String currentStatus = order.getOrderStatus();
-        System.out.println("=== 订单状态更新 ===");
-        System.out.println("订单号: " + orderNo);
-        System.out.println("当前状态: " + currentStatus);
-        System.out.println("目标状态: " + status);
-        System.out.println("桌号: " + order.getTableNo());
+        boolean startCooking = ("0".equals(currentStatus) && "2".equals(status))
+                || ("1".equals(currentStatus) && "3".equals(status));
+        boolean completeCooking = ("2".equals(currentStatus) && "4".equals(status))
+                || ("3".equals(currentStatus) && "5".equals(status));
 
-        // 状态转换规则：
-        // 0 -> 2 (待制作未支付 -> 制作中未支付) [厨师开始制作]
-        // 1 -> 3 (待制作已支付 -> 制作中已支付) [厨师开始制作]
-        // 2 -> 4 (制作中未支付 -> 已完成未支付) [厨师完成]
-        // 2 -> 3 (制作中未支付 -> 制作中已支付) [顾客支付] - 这个由pay方法处理
-        // 3 -> 5 (制作中已支付 -> 已完成已支付) [厨师完成]
-        // 4 -> 5 (已完成未支付 -> 已完成已支付) [顾客支付] - 这个由pay方法处理
-
-        // 厨师操作：开始制作
-        if (("0".equals(currentStatus) || "1".equals(currentStatus)) && ("2".equals(status) || "3".equals(status))) {
-            // 验证：0只能转2，1只能转3
-            if ("0".equals(currentStatus) && !"2".equals(status)) {
-                throw new RuntimeException("待制作未支付订单只能转为制作中未支付状态");
-            }
-            if ("1".equals(currentStatus) && !"3".equals(status)) {
-                throw new RuntimeException("待制作已支付订单只能转为制作中已支付状态");
-            }
-        }
-        // 厨师操作：完成制作
-        else if (("2".equals(currentStatus) || "3".equals(currentStatus)) && ("4".equals(status) || "5".equals(status))) {
-            // 验证：2只能转4，3只能转5
-            if ("2".equals(currentStatus) && !"4".equals(status)) {
-                throw new RuntimeException("制作中未支付订单只能转为已完成未支付状态");
-            }
-            if ("3".equals(currentStatus) && !"5".equals(status)) {
-                throw new RuntimeException("制作中已支付订单只能转为已完成已支付状态");
-            }
-        }
-        else {
-            throw new RuntimeException("非法的状态转换：" + currentStatus + " -> " + status);
+        if (!startCooking && !completeCooking) {
+            throw new RuntimeException("非法的订单状态流转: " + currentStatus + " -> " + status);
         }
 
         order.setOrderStatus(status);
-
-        // 记录开始制作时间
         if ("2".equals(status) || "3".equals(status)) {
             order.setStartTime(LocalDateTime.now());
         }
-
-        // 记录完成制作时间
         if ("4".equals(status) || "5".equals(status)) {
             order.setCompleteTime(LocalDateTime.now());
+            order.setRemindCount(0);
+            order.setLastRemindTime(null);
+            order.setLastRemindBy(null);
         }
 
         orderMapper.updateOrderWithTime(order);
-        System.out.println("订单状态更新成功");
 
-        // 只有当订单状态变为5（已完成已支付）时，才释放桌台
         if ("5".equals(status)) {
-            System.out.println("检测到状态为5，开始释放桌台: " + order.getTableNo());
-            TableInfo table = tableMapper.getByTableNo(order.getTableNo());
-            if (table != null) {
-                System.out.println("找到桌台，当前状态: " + table.getStatus());
-                table.setStatus(0);
-                tableMapper.updateStatus(table);
-                System.out.println("桌台释放成功，新状态: 0");
-            } else {
-                System.err.println("警告：未找到桌台 " + order.getTableNo());
-            }
+            releaseTableIfNoActiveOrders(order.getTableNo());
+        }
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void remind(String orderNo) {
+        OrderInfo order = orderMapper.findByOrderNo(orderNo);
+        if (order == null) {
+            throw new RuntimeException("订单不存在");
+        }
+        if (isCompleted(order.getOrderStatus())) {
+            throw new RuntimeException("订单已完成，无需催餐");
         }
 
-        System.out.println("=== 订单状态更新完成 ===");
+        order.setRemindCount((order.getRemindCount() == null ? 0 : order.getRemindCount()) + 1);
+        order.setLastRemindTime(LocalDateTime.now());
+        order.setLastRemindBy(StringUtils.defaultIfBlank(UserContext.getRole(), "UNKNOWN"));
+        orderMapper.updateReminder(order);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void clearRemind(String orderNo) {
+        OrderInfo order = orderMapper.findByOrderNo(orderNo);
+        if (order == null) {
+            throw new RuntimeException("订单不存在");
+        }
+        order.setRemindCount(0);
+        order.setLastRemindTime(null);
+        order.setLastRemindBy(null);
+        orderMapper.updateReminder(order);
+    }
+
+    @Override
+    public List<OrderInfo> listActiveReminders() {
+        return orderMapper.listActiveReminders();
+    }
+
+    private Member resolveMember(String role, Long userId, String username) {
+        Member member = null;
+        if (StringUtils.isNotBlank(username)) {
+            member = memberMapper.selectByAccountOrPhone(username, username);
+            if (member != null && !"CUSTOMER".equals(member.getUserType())) {
+                member = null;
+            }
+        } else if ("CUSTOMER".equals(role) && userId != null) {
+            member = memberMapper.selectById(userId);
+        }
+        return member;
+    }
+
+    private boolean canCustomerUseTable(List<OrderInfo> activeOrders, Long userId) {
+        if (CollectionUtils.isEmpty(activeOrders)) {
+            return true;
+        }
+        return activeOrders.stream().allMatch(order -> userId.equals(order.getMemberId()));
+    }
+
+    private boolean isActiveOrder(OrderInfo order) {
+        return order != null && !"5".equals(order.getOrderStatus());
     }
 
     private Dish getDishByName(String dishName) {
         Dish dish = dishMapper.getDishByName(dishName);
         if (dish == null) {
-            throw new RuntimeException("菜品【" + dishName + "】不存在");
+            throw new RuntimeException("菜品不存在: " + dishName);
         }
         return dish;
+    }
+
+    private void occupyTable(String tableNo) {
+        TableInfo table = tableMapper.getByTableNo(tableNo);
+        if (table != null && table.getStatus() != 1) {
+            table.setStatus(1);
+            tableMapper.updateStatus(table);
+        }
+    }
+
+    private void releaseTableIfNoActiveOrders(String tableNo) {
+        Long activeOrderCount = orderMapper.countActiveOrdersByTableNo(tableNo);
+        if (activeOrderCount != null && activeOrderCount == 0) {
+            TableInfo table = tableMapper.getByTableNo(tableNo);
+            if (table != null) {
+                table.setStatus(0);
+                tableMapper.updateStatus(table);
+            }
+        }
+    }
+
+    private String normalizeRemark(String remark) {
+        if (StringUtils.isBlank(remark)) {
+            return null;
+        }
+        return StringUtils.abbreviate(remark.trim(), 500);
+    }
+
+    private String mergeRemark(String existingRemark, String incomingRemark) {
+        if (StringUtils.isBlank(incomingRemark)) {
+            return normalizeRemark(existingRemark);
+        }
+        if (StringUtils.isBlank(existingRemark)) {
+            return incomingRemark;
+        }
+        return StringUtils.abbreviate(existingRemark.trim() + "\n" + incomingRemark, 500);
+    }
+
+    private boolean isCompleted(String orderStatus) {
+        return "4".equals(orderStatus) || "5".equals(orderStatus);
+    }
+
+    private List<BigDecimal> allocateActualPay(List<OrderInfo> orders, BigDecimal originalTotal, BigDecimal finalPayAmount) {
+        List<BigDecimal> shares = new ArrayList<>();
+        BigDecimal remaining = finalPayAmount;
+
+        for (int i = 0; i < orders.size(); i++) {
+            if (i == orders.size() - 1) {
+                shares.add(remaining);
+                continue;
+            }
+
+            BigDecimal share = BigDecimal.ZERO;
+            if (originalTotal.compareTo(BigDecimal.ZERO) > 0) {
+                share = finalPayAmount
+                        .multiply(orders.get(i).getTotalAmount())
+                        .divide(originalTotal, 2, RoundingMode.HALF_UP);
+            }
+            if (share.compareTo(remaining) > 0) {
+                share = remaining;
+            }
+            shares.add(share);
+            remaining = remaining.subtract(share);
+        }
+
+        return shares;
+    }
+
+    private List<Integer> allocatePointShares(List<OrderInfo> orders, BigDecimal originalTotal, Integer totalPoints) {
+        List<Integer> shares = new ArrayList<>();
+        int remaining = totalPoints == null ? 0 : totalPoints;
+
+        for (int i = 0; i < orders.size(); i++) {
+            if (i == orders.size() - 1) {
+                shares.add(remaining);
+                continue;
+            }
+
+            int share = 0;
+            if (originalTotal.compareTo(BigDecimal.ZERO) > 0 && totalPoints != null && totalPoints > 0) {
+                share = BigDecimal.valueOf(totalPoints)
+                        .multiply(orders.get(i).getTotalAmount())
+                        .divide(originalTotal, 0, RoundingMode.DOWN)
+                        .intValue();
+            }
+            if (share > remaining) {
+                share = remaining;
+            }
+            shares.add(share);
+            remaining -= share;
+        }
+
+        return shares;
     }
 }

@@ -1,327 +1,174 @@
 <template>
   <div class="kitchen-container">
-    <!-- 顶部导航 -->
     <el-header class="header">
-      <div class="header-left">
-        <div class="logo">
-          <el-icon :size="32" color="#667eea"><Food /></el-icon>
-          <h2>后厨管理</h2>
-        </div>
+      <div class="logo">
+        <el-icon :size="30" color="#3f68eb"><Food /></el-icon>
+        <h2>后厨看板</h2>
       </div>
-      <div class="header-right">
-        <el-button type="primary" size="default" @click="loadOrders" class="action-btn">
-          <el-icon><Refresh /></el-icon>
-          刷新订单
-        </el-button>
-        <div class="user-info">
-          <el-avatar :size="32" class="user-avatar">
-            {{ userStore.userInfo.username?.charAt(0)?.toUpperCase() }}
-          </el-avatar>
-          <span>厨师：{{ userStore.userInfo.username }}</span>
-        </div>
-        <el-button type="danger" size="default" @click="handleLogout" class="action-btn">
-          <el-icon><SwitchButton /></el-icon>
-          退出
-        </el-button>
+      <div class="header-actions">
+        <el-button type="primary" @click="loadOrders">刷新订单</el-button>
+        <span class="user-chip">{{ userStore.userInfo.username }}</span>
+        <el-button type="danger" @click="handleLogout">退出登录</el-button>
       </div>
     </el-header>
 
     <el-main class="main-content">
-      <section class="hero-panel fade-in">
+      <section class="hero-panel">
         <div>
           <p class="hero-eyebrow">Kitchen Board</p>
-          <h1 class="hero-title">后厨制作节奏总览</h1>
-          <p class="hero-description">把等待、制作中、已完成三段流程做成更清晰的生产面板。</p>
+          <h1>制作节奏总览</h1>
+          <p>{{ businessStatus?.statusText || '默认营业时间 08:00 - 22:00' }}</p>
         </div>
         <div class="hero-badges">
-          <span class="hero-badge">等待 {{ waitingCount }}</span>
-          <span class="hero-badge">制作中 {{ cookingCount }}</span>
-          <span class="hero-badge">完成 {{ completedCount }}</span>
+          <span>待制作 {{ waitingCount }}</span>
+          <span>制作中 {{ cookingCount }}</span>
+          <span>已完成 {{ completedCount }}</span>
         </div>
       </section>
-      <!-- 统计卡片 -->
-      <div class="stats fade-in">
-        <el-card
-            class="stat-card waiting"
-            @click="activeTab = 'waiting'"
-            shadow="hover"
-        >
-          <div class="stat-icon">
-            <el-icon :size="40"><Clock /></el-icon>
+
+      <el-alert
+        v-if="businessStatus"
+        :type="businessStatus.open ? 'success' : 'info'"
+        :title="businessStatus.open ? '餐厅营业中，后厨正常接单' : '餐厅当前未营业，但可继续处理已有订单'"
+        :description="businessStatus.statusText"
+        show-icon
+        class="business-alert"
+      />
+
+      <el-card class="reminder-card">
+        <template #header>
+          <div class="section-header compact">
+            <h3>催餐提醒</h3>
+            <el-badge :value="reminderOrders.length" :max="99" />
           </div>
+        </template>
+
+        <el-empty v-if="!reminderOrders.length" description="暂无催餐提醒" :image-size="80" />
+        <div v-else class="reminder-list">
+          <div v-for="order in reminderOrders" :key="order.orderNo" class="reminder-item">
+            <div>
+              <strong>桌号 {{ order.tableNo }}</strong>
+              <p>订单 {{ order.orderNo }}</p>
+              <p>已催餐 {{ order.remindCount || 0 }} 次</p>
+            </div>
+            <el-button type="primary" plain size="small" @click="clearReminder(order)">处理提醒</el-button>
+          </div>
+        </div>
+      </el-card>
+
+      <div class="stats">
+        <el-card class="stat-card waiting" shadow="hover" @click="activeTab = 'waiting'">
           <div class="stat-number">{{ waitingCount }}</div>
-          <div class="stat-label">等候订单</div>
+          <div class="stat-label">待制作</div>
         </el-card>
-
-        <el-card
-            class="stat-card cooking"
-            @click="activeTab = 'cooking'"
-            shadow="hover"
-        >
-          <div class="stat-icon">
-            <el-icon :size="40"><Loading /></el-icon>
-          </div>
+        <el-card class="stat-card cooking" shadow="hover" @click="activeTab = 'cooking'">
           <div class="stat-number">{{ cookingCount }}</div>
-          <div class="stat-label">正在制作</div>
+          <div class="stat-label">制作中</div>
         </el-card>
-
-        <el-card
-            class="stat-card completed"
-            @click="activeTab = 'completed'"
-            shadow="hover"
-        >
-          <div class="stat-icon">
-            <el-icon :size="40"><CircleCheck /></el-icon>
-          </div>
+        <el-card class="stat-card completed" shadow="hover" @click="activeTab = 'completed'">
           <div class="stat-number">{{ completedCount }}</div>
-          <div class="stat-label">制作完成</div>
+          <div class="stat-label">已完成</div>
         </el-card>
       </div>
 
-      <!-- Tab切换 -->
-      <el-tabs v-model="activeTab" class="orders-tabs fade-in">
-        <!-- Tab 1: 等候订单（状态0和1） -->
-        <el-tab-pane name="waiting">
-          <template #label>
-            <span class="tab-label">
-              <el-icon><Clock /></el-icon>
-              等候订单 ({{ waitingCount }})
-            </span>
-          </template>
-
-          <el-empty
-              v-if="waitingOrders.length === 0"
-              description="暂无等候订单"
-              :image-size="150"
-          />
-
+      <el-tabs v-model="activeTab" class="content-tabs">
+        <el-tab-pane name="waiting" :label="`待制作 (${waitingCount})`">
+          <el-empty v-if="!waitingOrders.length" description="暂无待制作订单" :image-size="100" />
           <div v-else class="order-grid">
-            <el-card
-                v-for="order in waitingOrders"
-                :key="order.orderNo"
-                class="order-card waiting"
-                shadow="hover"
-            >
-              <div class="order-header">
-                <div class="table-info">
-                  <el-icon :size="24" color="#e6a23c"><CoffeeCup /></el-icon>
-                  <span class="table-no">桌号 {{ order.tableNo }}</span>
-                </div>
-                <el-tag
-                    :type="order.orderStatus === '0' ? 'info' : 'success'"
-                    size="default"
-                    effect="light"
-                >
-                  {{ order.orderStatus === '0' ? '未支付' : '已支付' }}
-                </el-tag>
-              </div>
-
-              <div class="order-no">
-                <el-icon><Ticket /></el-icon>
-                {{ order.orderNo }}
-              </div>
-
-              <div class="order-time">
-                <el-icon><Clock /></el-icon>
-                {{ order.orderStatus === '0' ? '下单' : '支付' }}时间:
-                {{ formatTime(order.orderStatus === '0' ? order.createTime : order.payTime) }}
-              </div>
-
-              <el-divider />
-
-              <div class="dish-list">
-                <div v-for="(item, index) in order.items" :key="index" class="dish-item">
-                  <span class="dish-name">{{ item.dishName }}</span>
-                  <el-tag size="small" type="danger" effect="plain">
-                    x{{ item.quantity }}
+            <el-card v-for="order in waitingOrders" :key="order.orderNo" class="order-card waiting">
+              <div class="order-card-body">
+                <div class="order-header">
+                  <div>
+                    <div class="table-no">桌号 {{ order.tableNo }}</div>
+                    <div class="order-no">{{ order.orderNo }}</div>
+                  </div>
+                  <el-tag :type="order.remindCount ? 'warning' : 'info'">
+                    {{ getStatusText(order.orderStatus) }}
                   </el-tag>
                 </div>
-              </div>
-
-              <div class="order-footer">
-                <el-tag
-                    :type="order.orderStatus === '0' ? 'warning' : 'success'"
-                    size="default"
-                    effect="light"
-                >
-                  {{ order.orderStatus === '0' ? '待制作-未支付' : '待制作-已支付' }}
-                </el-tag>
-                <div class="amount-display">
-                  <span class="currency">¥</span>
-                  <span class="amount">{{ (order.actualPay || order.totalAmount)?.toFixed(2) || '0.00' }}</span>
+                <div class="meta-line">下单时间：{{ formatTime(order.createTime) }}</div>
+                <div class="meta-line">催餐次数：{{ order.remindCount || 0 }}</div>
+                <div v-if="order.orderRemark" class="remark-box">
+                  <span>点餐备注</span>
+                  <p>{{ order.orderRemark }}</p>
                 </div>
-              </div>
-
-              <div class="order-actions">
-                <el-button
-                    type="warning"
-                    size="large"
-                    @click="startCooking(order)"
-                    class="action-btn-start"
-                >
-                  <el-icon><VideoPlay /></el-icon>
-                  开始制作
-                </el-button>
+                <div class="item-list">
+                  <div v-for="(item, index) in order.items || []" :key="index" class="item-row">
+                    <span>{{ item.dishName }}</span>
+                    <el-tag size="small">x{{ item.quantity }}</el-tag>
+                  </div>
+                </div>
+                <div class="amount-line">金额：{{ formatCurrency(order.actualPay || order.totalAmount) }}</div>
+                <div class="card-actions">
+                  <el-button type="warning" @click="startCooking(order)">开始制作</el-button>
+                  <el-button v-if="order.remindCount" type="primary" plain @click="clearReminder(order)">处理提醒</el-button>
+                </div>
               </div>
             </el-card>
           </div>
         </el-tab-pane>
 
-        <!-- Tab 2: 正在制作（状态2和3） -->
-        <el-tab-pane name="cooking">
-          <template #label>
-            <span class="tab-label">
-              <el-icon><Loading /></el-icon>
-              正在制作 ({{ cookingCount }})
-            </span>
-          </template>
-
-          <el-empty
-              v-if="cookingOrders.length === 0"
-              description="暂无正在制作的订单"
-              :image-size="150"
-          />
-
+        <el-tab-pane name="cooking" :label="`制作中 (${cookingCount})`">
+          <el-empty v-if="!cookingOrders.length" description="暂无制作中订单" :image-size="100" />
           <div v-else class="order-grid">
-            <el-card
-                v-for="order in cookingOrders"
-                :key="order.orderNo"
-                class="order-card cooking"
-                shadow="hover"
-            >
-              <div class="order-header">
-                <div class="table-info">
-                  <el-icon :size="24" color="#409eff"><CoffeeCup /></el-icon>
-                  <span class="table-no">桌号 {{ order.tableNo }}</span>
-                </div>
-                <el-tag
-                    :type="order.orderStatus === '2' ? 'warning' : 'primary'"
-                    size="default"
-                    effect="light"
-                >
-                  {{ order.orderStatus === '2' ? '未支付' : '已支付' }}
-                </el-tag>
-              </div>
-
-              <div class="order-no">
-                <el-icon><Ticket /></el-icon>
-                {{ order.orderNo }}
-              </div>
-
-              <div class="order-time">
-                <el-icon><Clock /></el-icon>
-                开始时间: {{ formatTime(order.startTime) }}
-              </div>
-
-              <el-divider />
-
-              <div class="dish-list">
-                <div v-for="(item, index) in order.items" :key="index" class="dish-item">
-                  <span class="dish-name">{{ item.dishName }}</span>
-                  <el-tag size="small" type="danger" effect="plain">
-                    x{{ item.quantity }}
+            <el-card v-for="order in cookingOrders" :key="order.orderNo" class="order-card cooking">
+              <div class="order-card-body">
+                <div class="order-header">
+                  <div>
+                    <div class="table-no">桌号 {{ order.tableNo }}</div>
+                    <div class="order-no">{{ order.orderNo }}</div>
+                  </div>
+                  <el-tag :type="order.remindCount ? 'warning' : 'primary'">
+                    {{ getStatusText(order.orderStatus) }}
                   </el-tag>
                 </div>
-              </div>
-
-              <div class="order-footer">
-                <el-tag
-                    :type="order.orderStatus === '2' ? 'warning' : 'success'"
-                    size="default"
-                    effect="light"
-                >
-                  {{ order.orderStatus === '2' ? '制作中-未支付' : '制作中-已支付' }}
-                </el-tag>
-                <div class="amount-display">
-                  <span class="currency">¥</span>
-                  <span class="amount">{{ (order.actualPay || order.totalAmount)?.toFixed(2) || '0.00' }}</span>
+                <div class="meta-line">下单时间：{{ formatTime(order.createTime) }}</div>
+                <div class="meta-line">催餐次数：{{ order.remindCount || 0 }}</div>
+                <div v-if="order.orderRemark" class="remark-box">
+                  <span>点餐备注</span>
+                  <p>{{ order.orderRemark }}</p>
                 </div>
-              </div>
-
-              <div class="order-actions">
-                <el-button
-                    type="success"
-                    size="large"
-                    @click="completeCooking(order)"
-                    class="action-btn-complete"
-                >
-                  <el-icon><Check /></el-icon>
-                  完成制作
-                </el-button>
+                <div class="item-list">
+                  <div v-for="(item, index) in order.items || []" :key="index" class="item-row">
+                    <span>{{ item.dishName }}</span>
+                    <el-tag size="small">x{{ item.quantity }}</el-tag>
+                  </div>
+                </div>
+                <div class="amount-line">金额：{{ formatCurrency(order.actualPay || order.totalAmount) }}</div>
+                <div class="card-actions">
+                  <el-button type="success" @click="completeCooking(order)">完成制作</el-button>
+                  <el-button v-if="order.remindCount" type="primary" plain @click="clearReminder(order)">处理提醒</el-button>
+                </div>
               </div>
             </el-card>
           </div>
         </el-tab-pane>
 
-        <!-- Tab 3: 制作完成（状态4和5） -->
-        <el-tab-pane name="completed">
-          <template #label>
-            <span class="tab-label">
-              <el-icon><CircleCheck /></el-icon>
-              制作完成 ({{ completedCount }})
-            </span>
-          </template>
-
-          <el-empty
-              v-if="completedOrders.length === 0"
-              description="今日暂无已完成订单"
-              :image-size="150"
-          />
-
+        <el-tab-pane name="completed" :label="`已完成 (${completedCount})`">
+          <el-empty v-if="!completedOrders.length" description="暂无已完成订单" :image-size="100" />
           <div v-else class="order-grid">
-            <el-card
-                v-for="order in completedOrders"
-                :key="order.orderNo"
-                class="order-card completed"
-                shadow="hover"
-            >
-              <div class="order-header">
-                <div class="table-info">
-                  <el-icon :size="24" color="#67c23a"><CoffeeCup /></el-icon>
-                  <span class="table-no">桌号 {{ order.tableNo }}</span>
+            <el-card v-for="order in completedOrders" :key="order.orderNo" class="order-card completed">
+              <div class="order-card-body">
+                <div class="order-header">
+                  <div>
+                    <div class="table-no">桌号 {{ order.tableNo }}</div>
+                    <div class="order-no">{{ order.orderNo }}</div>
+                  </div>
+                  <el-tag type="success">{{ getStatusText(order.orderStatus) }}</el-tag>
                 </div>
-                <el-tag
-                    :type="order.orderStatus === '4' ? 'warning' : 'success'"
-                    size="default"
-                    effect="light"
-                >
-                  {{ order.orderStatus === '4' ? '未支付' : '已支付' }}
-                </el-tag>
-              </div>
-
-              <div class="order-no">
-                <el-icon><Ticket /></el-icon>
-                {{ order.orderNo }}
-              </div>
-
-              <div class="order-time">
-                <el-icon><Clock /></el-icon>
-                完成时间: {{ formatTime(order.completeTime) }}
-              </div>
-
-              <el-divider />
-
-              <div class="dish-list">
-                <div v-for="(item, index) in order.items" :key="index" class="dish-item">
-                  <span class="dish-name">{{ item.dishName }}</span>
-                  <el-tag size="small" type="danger" effect="plain">
-                    x{{ item.quantity }}
-                  </el-tag>
+                <div class="meta-line">下单时间：{{ formatTime(order.createTime) }}</div>
+                <div class="meta-line">催餐次数：{{ order.remindCount || 0 }}</div>
+                <div v-if="order.orderRemark" class="remark-box">
+                  <span>点餐备注</span>
+                  <p>{{ order.orderRemark }}</p>
                 </div>
-              </div>
-
-              <div class="order-footer">
-                <el-tag
-                    :type="order.orderStatus === '4' ? 'warning' : 'success'"
-                    size="default"
-                    effect="light"
-                >
-                  {{ order.orderStatus === '4' ? '已完成-未支付' : '已完成-已支付' }}
-                </el-tag>
-                <div class="amount-display">
-                  <span class="currency">¥</span>
-                  <span class="amount">{{ (order.actualPay || order.totalAmount)?.toFixed(2) || '0.00' }}</span>
+                <div class="item-list">
+                  <div v-for="(item, index) in order.items || []" :key="index" class="item-row">
+                    <span>{{ item.dishName }}</span>
+                    <el-tag size="small">x{{ item.quantity }}</el-tag>
+                  </div>
                 </div>
+                <div class="amount-line">金额：{{ formatCurrency(order.actualPay || order.totalAmount) }}</div>
               </div>
             </el-card>
           </div>
@@ -332,207 +179,139 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
+import { getBusinessStatus } from '@/api/business'
+import { clearOrderReminder, getOrderItemList } from '@/api/order'
 import request from '@/api/request'
-import { getOrderItemList } from '@/api/order'
-import {
-  Food,
-  Refresh,
-  SwitchButton,
-  Clock,
-  Loading,
-  CircleCheck,
-  CoffeeCup,
-  Ticket,
-  VideoPlay,
-  Check
-} from '@element-plus/icons-vue'
+import { formatChinaDateTime } from '@/utils/datetime'
+import { Food } from '@element-plus/icons-vue'
 
 const router = useRouter()
 const userStore = useUserStore()
 
 const allOrders = ref([])
 const activeTab = ref('waiting')
+const businessStatus = ref(null)
+let refreshTimer = null
 
-// Tab 1: 等候订单（状态0和1）
-const waitingOrders = computed(() => {
-  return allOrders.value.filter(o => o.orderStatus === '0' || o.orderStatus === '1')
-})
-
-// Tab 2: 正在制作（状态2和3）
-const cookingOrders = computed(() => {
-  return allOrders.value.filter(o => o.orderStatus === '2' || o.orderStatus === '3')
-})
-
-// Tab 3: 制作完成（状态4和5，且是今天完成的）
-const completedOrders = computed(() => {
-  return allOrders.value.filter(o =>
-      (o.orderStatus === '4' || o.orderStatus === '5') && isToday(o.completeTime)
-  )
-})
+const waitingOrders = computed(() => allOrders.value.filter((order) => ['0', '1'].includes(String(order.orderStatus))))
+const cookingOrders = computed(() => allOrders.value.filter((order) => ['2', '3'].includes(String(order.orderStatus))))
+const completedOrders = computed(() => allOrders.value.filter((order) => ['4', '5'].includes(String(order.orderStatus))))
+const reminderOrders = computed(() => (
+  allOrders.value.filter((order) => (order.remindCount || 0) > 0 && ['0', '1', '2', '3'].includes(String(order.orderStatus)))
+))
 
 const waitingCount = computed(() => waitingOrders.value.length)
 const cookingCount = computed(() => cookingOrders.value.length)
 const completedCount = computed(() => completedOrders.value.length)
 
+const statusTextMap = {
+  '0': '待制作未支付',
+  '1': '待制作已支付',
+  '2': '制作中未支付',
+  '3': '制作中已支付',
+  '4': '已完成未支付',
+  '5': '已完成已支付'
+}
+
+const getStatusText = (status) => statusTextMap[String(status)] || String(status)
+const formatCurrency = (amount) => `￥${Number(amount || 0).toFixed(2)}`
+
+const formatTime = (value) => {
+  return formatChinaDateTime(value)
+}
+
+const loadBusiness = async () => {
+  businessStatus.value = await getBusinessStatus()
+}
 
 const loadOrders = async () => {
-  try {
-    const orders = await request({ url: '/order/list', method: 'get' })
+  const [businessResult, ordersResult] = await Promise.allSettled([
+    loadBusiness(),
+    request({ url: '/order/list', method: 'get' })
+  ])
 
-    console.log('=== 后厨加载订单 ===', orders)
-
-    if (!orders || orders.length === 0) {
-      allOrders.value = []
-      return
-    }
-
-    // 打印每个订单的状态
-    console.log('=== 订单状态详情 ===')
-    orders.forEach(order => {
-      console.log(`订单 ${order.orderNo}: status=${order.orderStatus}, tableNo=${order.tableNo}`)
-    })
-
-    const ordersWithItems = await Promise.all(
-        orders.map(async (order) => {
-          try {
-            const items = await getOrderItemList(order.orderNo)
-            return {
-              ...order,
-              items: items || []
-            }
-          } catch (e) {
-            console.error('获取订单详情失败:', e)
-            return { ...order, items: [] }
-          }
-        })
-    )
-
-    allOrders.value = ordersWithItems
-
-    console.log('=== 订单状态分布 ===', {
-      waiting: waitingOrders.value.length,
-      cooking: cookingOrders.value.length,
-      completed: completedOrders.value.length,
-      total: allOrders.value.length
-    })
-
-    // 统计各种状态的数量
-    const statusCount = {}
-    allOrders.value.forEach(order => {
-      const status = order.orderStatus
-      statusCount[status] = (statusCount[status] || 0) + 1
-    })
-    console.log('=== 各状态数量 ===', statusCount)
-  } catch (e) {
-    console.error('加载订单失败:', e)
-    ElMessage.error('加载订单失败')
+  if (businessResult.status === 'rejected') {
+    console.error('load kitchen business failed', businessResult.reason)
   }
+  if (ordersResult.status === 'rejected') {
+    console.error('load kitchen orders failed', ordersResult.reason)
+    return
+  }
+
+  const orders = ordersResult.value || []
+  const ordersWithItems = await Promise.all((orders).map(async (order) => {
+    try {
+      return {
+        ...order,
+        items: await getOrderItemList(order.orderNo)
+      }
+    } catch (error) {
+      console.error('load order items failed', error)
+      return {
+        ...order,
+        items: []
+      }
+    }
+  }))
+
+  allOrders.value = ordersWithItems
+}
+
+const updateOrderStatus = async (orderNo, status) => {
+  await request({
+    url: '/order/updateStatus',
+    method: 'post',
+    params: { orderNo, status }
+  })
 }
 
 const startCooking = async (order) => {
   try {
-    await ElMessageBox.confirm(
-        `确认开始制作桌号 ${order.tableNo} 的订单？`,
-        '提示',
-        {
-          confirmButtonText: '确定',
-          cancelButtonText: '取消',
-          type: 'info'
-        }
-    )
-
-    // 0 -> 2, 1 -> 3
-    const newStatus = order.orderStatus === '0' ? '2' : '3'
-
-    await request({
-      url: '/order/updateStatus',
-      method: 'post',
-      params: {
-        orderNo: order.orderNo,
-        status: newStatus
-      }
-    })
-
+    await ElMessageBox.confirm(`确认开始制作桌号 ${order.tableNo} 的订单吗？`, '提示', { type: 'info' })
+    await updateOrderStatus(order.orderNo, String(order.orderStatus) === '0' ? '2' : '3')
     ElMessage.success('已开始制作')
     await loadOrders()
-  } catch (e) {
-    if (e !== 'cancel') {
-      console.error('更新订单状态失败:', e)
-      ElMessage.error('操作失败')
-    }
-  }
+  } catch {}
 }
 
 const completeCooking = async (order) => {
   try {
-    await ElMessageBox.confirm(
-        `确认完成桌号 ${order.tableNo} 的订单？`,
-        '提示',
-        {
-          confirmButtonText: '确定',
-          cancelButtonText: '取消',
-          type: 'success'
-        }
-    )
-
-    console.log('=== 完成制作调试信息 ===')
-    console.log('订单号:', order.orderNo)
-    console.log('当前状态:', order.orderStatus)
-    console.log('桌号:', order.tableNo)
-
-    // 2 -> 4, 3 -> 5
-    const newStatus = order.orderStatus === '2' ? '4' : '5'
-
-    console.log('新状态:', newStatus)
-
-    await request({
-      url: '/order/updateStatus',
-      method: 'post',
-      params: {
-        orderNo: order.orderNo,
-        status: newStatus
-      }
-    })
-
+    await ElMessageBox.confirm(`确认完成桌号 ${order.tableNo} 的订单吗？`, '提示', { type: 'success' })
+    await updateOrderStatus(order.orderNo, String(order.orderStatus) === '2' ? '4' : '5')
     ElMessage.success('制作完成')
     await loadOrders()
-  } catch (e) {
-    if (e !== 'cancel') {
-      console.error('更新订单状态失败:', e)
-      ElMessage.error('操作失败：' + (e.message || '未知错误'))
-    }
+  } catch {}
+}
+
+const clearReminder = async (order) => {
+  await clearOrderReminder(order.orderNo)
+  ElMessage.success('催餐提醒已处理')
+  await loadOrders()
+}
+
+const handleLogout = async () => {
+  try {
+    await ElMessageBox.confirm('确定退出登录吗？', '提示', { type: 'warning' })
+    userStore.logout()
+    router.push('/login')
+  } catch {}
+}
+
+onMounted(async () => {
+  await loadOrders()
+  refreshTimer = window.setInterval(() => {
+    void loadOrders()
+  }, 30000)
+})
+
+onUnmounted(() => {
+  if (refreshTimer) {
+    window.clearInterval(refreshTimer)
   }
-}
-
-const isToday = (dateStr) => {
-  if (!dateStr) return false
-  const orderDate = new Date(dateStr).toDateString()
-  return orderDate === new Date().toDateString()
-}
-
-const formatTime = (dateStr) => {
-  if (!dateStr) return '-'
-  const date = new Date(dateStr)
-  return date.toLocaleString('zh-CN', {
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit'
-  })
-}
-
-const handleLogout = () => {
-  userStore.logout()
-  router.push('/login')
-}
-
-onMounted(() => {
-  loadOrders()
-  setInterval(loadOrders, 30000)
 })
 </script>
 
@@ -544,69 +323,42 @@ onMounted(() => {
     linear-gradient(180deg, #f4f8ff 0%, #edf3fb 48%, #e7edf8 100%);
 }
 
-/* 顶部导航 */
 .header {
   background: rgba(255, 255, 255, 0.84);
   backdrop-filter: blur(18px);
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 0 30px;
+  padding: 0 28px;
   min-height: 74px;
   box-shadow: 0 10px 34px rgba(20, 34, 65, 0.08);
-  border-bottom: 1px solid rgba(167, 181, 211, 0.2);
 }
 
-.header-left .logo {
+.logo {
   display: flex;
   align-items: center;
   gap: 12px;
 }
 
-.header-left h2 {
+.logo h2 {
   margin: 0;
-  font-size: 24px;
-  font-weight: 800;
-  background: linear-gradient(135deg, #3554d1 0%, #45c0ff 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
+  color: #1f2d52;
 }
 
-.header-right {
+.header-actions {
   display: flex;
-  gap: 15px;
+  gap: 12px;
   align-items: center;
   flex-wrap: wrap;
-  justify-content: flex-end;
 }
 
-.action-btn {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  border-radius: 14px;
-  min-height: 42px;
-  font-weight: 600;
-}
-
-.user-info {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 16px;
+.user-chip {
+  padding: 10px 14px;
+  border-radius: 999px;
   background: rgba(79, 124, 255, 0.08);
-  border: 1px solid rgba(79, 124, 255, 0.12);
-  border-radius: 14px;
   color: #42506b;
 }
 
-.user-avatar {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  color: white;
-  font-weight: 600;
-}
-
-/* 主内容区 */
 .main-content {
   padding: 28px;
 }
@@ -614,366 +366,224 @@ onMounted(() => {
 .hero-panel {
   display: flex;
   justify-content: space-between;
+  gap: 20px;
   align-items: flex-end;
-  gap: 24px;
-  margin-bottom: 22px;
-  padding: 28px 30px;
   border-radius: 28px;
-  background:
-    radial-gradient(circle at top right, rgba(103, 194, 58, 0.18), transparent 24%),
-    linear-gradient(135deg, rgba(33, 68, 166, 0.96) 0%, rgba(64, 158, 255, 0.9) 48%, rgba(103, 194, 58, 0.88) 100%);
+  padding: 28px 30px;
+  margin-bottom: 20px;
   color: #fff;
+  background: linear-gradient(135deg, rgba(33, 68, 166, 0.96) 0%, rgba(64, 158, 255, 0.9) 48%, rgba(103, 194, 58, 0.88) 100%);
   box-shadow: 0 24px 54px rgba(32, 70, 165, 0.24);
 }
 
-.hero-eyebrow {
-  margin: 0 0 10px;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
-  opacity: 0.78;
-}
-
-.hero-title {
+.hero-panel h1 {
   margin: 0 0 10px;
   font-size: 34px;
-  font-weight: 800;
-  line-height: 1.05;
 }
 
-.hero-description {
+.hero-panel p {
   margin: 0;
-  max-width: 560px;
-  font-size: 14px;
-  color: rgba(255, 255, 255, 0.82);
+  color: rgba(255, 255, 255, 0.84);
+}
+
+.hero-eyebrow {
+  font-size: 12px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  margin-bottom: 10px;
 }
 
 .hero-badges {
   display: flex;
-  gap: 12px;
+  gap: 10px;
   flex-wrap: wrap;
-  justify-content: flex-end;
 }
 
-.hero-badge {
+.hero-badges span {
   padding: 10px 14px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.14);
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  backdrop-filter: blur(10px);
-  font-size: 13px;
-  font-weight: 700;
 }
 
-/* 统计卡片 */
+.business-alert,
+.reminder-card,
+.content-tabs {
+  border-radius: 22px;
+  margin-bottom: 20px;
+}
+
+.content-tabs {
+  background: rgba(255, 255, 255, 0.86);
+  padding: 20px;
+}
+
+.section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.section-header h3 {
+  margin: 0;
+}
+
+.compact {
+  margin-bottom: 0;
+}
+
+.reminder-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.reminder-item {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  align-items: center;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: rgba(230, 162, 60, 0.08);
+}
+
+.reminder-item p {
+  margin: 4px 0 0;
+  color: #606266;
+}
+
 .stats {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 20px;
-  margin-bottom: 30px;
+  gap: 18px;
+  margin-bottom: 20px;
 }
 
 .stat-card {
+  border-radius: 20px;
   text-align: center;
-  padding: 30px 20px;
   cursor: pointer;
-  transition: all 0.3s ease;
-  border-radius: 24px;
-  border: 1px solid rgba(173, 188, 218, 0.2);
-  background: rgba(255, 255, 255, 0.88);
-  box-shadow: 0 16px 38px rgba(20, 34, 65, 0.08);
-}
-
-.stat-card:hover {
-  transform: translateY(-6px);
-  box-shadow: 0 24px 46px rgba(20, 34, 65, 0.14);
-}
-
-.stat-icon {
-  margin-bottom: 15px;
-  opacity: 0.8;
-}
-
-.stat-card.waiting .stat-icon {
-  color: #e6a23c;
-}
-
-.stat-card.cooking .stat-icon {
-  color: #409eff;
-}
-
-.stat-card.completed .stat-icon {
-  color: #67c23a;
 }
 
 .stat-number {
-  font-size: 46px;
+  font-size: 42px;
   font-weight: 800;
   margin-bottom: 10px;
 }
 
-.stat-card.waiting .stat-number {
+.stat-label {
+  color: #606266;
+}
+
+.waiting .stat-number {
   color: #e6a23c;
 }
 
-.stat-card.cooking .stat-number {
+.cooking .stat-number {
   color: #409eff;
 }
 
-.stat-card.completed .stat-number {
+.completed .stat-number {
   color: #67c23a;
 }
 
-.stat-label {
-  font-size: 15px;
-  color: #909399;
-  font-weight: 500;
-}
-
-/* Tabs 样式 */
-.orders-tabs {
-  background: rgba(255, 255, 255, 0.84);
-  border-radius: 26px;
-  padding: 24px;
-  border: 1px solid rgba(180, 193, 218, 0.2);
-  box-shadow: 0 18px 42px rgba(20, 34, 65, 0.08);
-  backdrop-filter: blur(12px);
-}
-
-.orders-tabs :deep(.el-tabs__header) {
-  margin-bottom: 25px;
-}
-
-.tab-label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 15px;
-  font-weight: 500;
-}
-
-/* 订单网格 */
 .order-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
-  gap: 20px;
-  margin-top: 20px;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 18px;
 }
 
-/* 订单卡片 */
 .order-card {
-  transition: all 0.3s ease;
   border-radius: 22px;
-  overflow: hidden;
-  border: 1px solid rgba(173, 188, 218, 0.2);
-  position: relative;
-  background: rgba(255, 255, 255, 0.92);
-  box-shadow: 0 14px 34px rgba(20, 34, 65, 0.08);
 }
 
-.order-card::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 5px;
-}
-
-.order-card.waiting::before {
-  background: linear-gradient(180deg, #e6a23c 0%, #f5dab1 100%);
-}
-
-.order-card.cooking::before {
-  background: linear-gradient(180deg, #409eff 0%, #a0cfff 100%);
-}
-
-.order-card.completed::before {
-  background: linear-gradient(180deg, #67c23a 0%, #b3e19d 100%);
-}
-
-.order-card:hover {
-  transform: translateY(-6px);
-  box-shadow: 0 22px 44px rgba(20, 34, 65, 0.14);
-}
-
-.order-card.completed {
-  opacity: 0.95;
+.order-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 
 .order-header {
   display: flex;
   justify-content: space-between;
-  align-items: center;
-  margin-bottom: 12px;
-}
-
-.table-info {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+  gap: 12px;
+  align-items: flex-start;
 }
 
 .table-no {
   font-size: 20px;
-  font-weight: 700;
-  color: #303133;
+  font-weight: 800;
+  color: #1f2d52;
 }
 
-.order-no {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+.order-no,
+.meta-line {
+  color: #606266;
   font-size: 13px;
-  color: #909399;
+}
+
+.remark-box {
+  padding: 14px;
+  border-radius: 14px;
+  background: rgba(79, 124, 255, 0.05);
+}
+
+.remark-box span {
+  display: block;
   margin-bottom: 8px;
-}
-
-.order-time {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
   color: #909399;
 }
 
-.dish-list {
-  max-height: 250px;
-  overflow-y: auto;
-  padding: 12px 0;
+.remark-box p {
+  margin: 0;
+  white-space: pre-wrap;
 }
 
-.dish-item {
+.item-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.item-row {
   display: flex;
   justify-content: space-between;
   align-items: center;
   padding: 10px 12px;
-  margin: 6px 0;
+  border-radius: 12px;
   background: rgba(79, 124, 255, 0.05);
-  border-radius: 12px;
-  transition: all 0.3s;
 }
 
-.dish-item:hover {
-  background: rgba(79, 124, 255, 0.1);
-  transform: translateX(5px);
-}
-
-.dish-name {
-  font-size: 15px;
-  color: #606266;
-  font-weight: 500;
-}
-
-.order-footer {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-top: 15px;
-  padding-top: 15px;
-  border-top: 1px solid rgba(184, 193, 212, 0.28);
-}
-
-.amount-display {
-  display: flex;
-  align-items: baseline;
-  gap: 2px;
-}
-
-.currency {
-  font-size: 18px;
-  color: #f56c6c;
-  font-weight: 600;
-}
-
-.amount {
-  font-size: 24px;
-  color: #f56c6c;
+.amount-line {
   font-weight: 700;
+  color: #f56c6c;
 }
 
-.order-actions {
-  margin-top: 15px;
-  padding-top: 15px;
-  border-top: 1px solid rgba(184, 193, 212, 0.28);
-}
-
-.action-btn-start,
-.action-btn-complete {
-  width: 100%;
-  border-radius: 12px;
-  font-size: 16px;
-  font-weight: 600;
+.card-actions {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
+  gap: 10px;
+  flex-wrap: wrap;
 }
 
-.action-btn-start {
-  background: linear-gradient(135deg, #e6a23c 0%, #f5dab1 100%);
-  border: none;
-  color: white;
-}
-
-.action-btn-complete {
-  background: linear-gradient(135deg, #67c23a 0%, #b3e19d 100%);
-  border: none;
-  color: white;
-}
-
-/* 动画 */
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(20px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.fade-in {
-  animation: fadeIn 0.6s ease-out;
-}
-
-/* 响应式 */
 @media (max-width: 768px) {
   .header {
-    padding: 0 15px;
-    height: auto;
-    padding-top: 12px;
-    padding-bottom: 12px;
-    align-items: flex-start;
+    padding: 14px 16px;
     flex-direction: column;
     gap: 12px;
-  }
-
-  .header-left h2 {
-    font-size: 18px;
+    align-items: flex-start;
   }
 
   .main-content {
-    padding: 15px;
+    padding: 16px;
   }
 
   .hero-panel {
-    padding: 22px 20px;
     flex-direction: column;
     align-items: flex-start;
   }
 
-  .hero-title {
-    font-size: 28px;
-  }
-
   .stats {
-    grid-template-columns: 1fr;
-  }
-
-  .order-grid {
     grid-template-columns: 1fr;
   }
 }

@@ -1,6 +1,5 @@
 <template>
   <div class="login-container">
-    <!-- 背景动画元素 -->
     <div class="bg-shapes">
       <div class="shape shape-1"></div>
       <div class="shape shape-2"></div>
@@ -8,16 +7,14 @@
     </div>
 
     <div class="login-wrapper">
-      <!-- Logo 和标题区域 -->
       <div class="login-header">
         <div class="logo-icon">
           <el-icon :size="48"><Food /></el-icon>
         </div>
-        <h1 class="title">餐饮管理系统</h1>
+        <h1 class="title">餐厅管理系统</h1>
         <p class="subtitle">Restaurant Management System</p>
       </div>
 
-      <!-- 登录卡片 -->
       <el-card class="login-card" shadow="never">
         <el-tabs v-model="loginType" class="login-tabs">
           <el-tab-pane name="staff">
@@ -31,36 +28,36 @@
             <el-form :model="staffForm" class="login-form">
               <el-form-item>
                 <el-input
-                    v-model="staffForm.username"
-                    placeholder="请输入用户名或手机号"
-                    prefix-icon="User"
-                    size="large"
-                    clearable
+                  v-model="staffForm.username"
+                  placeholder="请输入用户名或手机号"
+                  prefix-icon="User"
+                  size="large"
+                  clearable
                 />
               </el-form-item>
 
               <el-form-item>
                 <el-input
-                    v-model="staffForm.password"
-                    type="password"
-                    placeholder="请输入密码"
-                    prefix-icon="Lock"
-                    show-password
-                    size="large"
-                    @keyup.enter="handleStaffLogin"
+                  v-model="staffForm.password"
+                  type="password"
+                  placeholder="请输入密码"
+                  prefix-icon="Lock"
+                  show-password
+                  size="large"
+                  @keyup.enter="handleStaffLogin"
                 />
               </el-form-item>
 
               <el-form-item>
                 <el-button
-                    type="primary"
-                    @click="handleStaffLogin"
-                    :loading="staffLoading"
-                    size="large"
-                    class="login-btn"
+                  type="primary"
+                  @click="handleStaffLogin"
+                  :loading="staffLoading"
+                  size="large"
+                  class="login-btn"
                 >
                   <el-icon v-if="!staffLoading"><Right /></el-icon>
-                  {{ staffLoading ? '登录中...' : '登 录' }}
+                  {{ staffLoading ? '登录中...' : '登录' }}
                 </el-button>
               </el-form-item>
             </el-form>
@@ -77,44 +74,44 @@
             <el-form :model="customerForm" class="login-form">
               <el-form-item>
                 <el-input
-                    v-model="customerForm.username"
-                    placeholder="请输入用户名"
-                    prefix-icon="User"
-                    size="large"
-                    clearable
+                  v-model="customerForm.username"
+                  placeholder="请输入顾客账号"
+                  prefix-icon="User"
+                  size="large"
+                  clearable
                 />
               </el-form-item>
 
               <el-form-item>
                 <el-input
-                    v-model="customerForm.password"
-                    type="password"
-                    placeholder="请输入密码"
-                    prefix-icon="Lock"
-                    show-password
-                    size="large"
-                    @keyup.enter="handleCustomerLogin"
+                  v-model="customerForm.password"
+                  type="password"
+                  placeholder="请输入密码"
+                  prefix-icon="Lock"
+                  show-password
+                  size="large"
+                  @keyup.enter="handleCustomerLogin"
                 />
               </el-form-item>
 
               <el-form-item>
                 <el-button
-                    type="primary"
-                    @click="handleCustomerLogin"
-                    :loading="customerLoading"
-                    size="large"
-                    class="login-btn"
+                  type="primary"
+                  @click="handleCustomerLogin"
+                  :loading="customerLoading"
+                  size="large"
+                  class="login-btn"
                 >
                   <el-icon v-if="!customerLoading"><Right /></el-icon>
-                  {{ customerLoading ? '登录中...' : '登 录' }}
+                  {{ customerLoading ? '登录中...' : '登录' }}
                 </el-button>
               </el-form-item>
 
               <el-form-item>
                 <el-button
-                    link
-                    @click="showRegisterDialog = true"
-                    class="register-link"
+                  link
+                  @click="showRegisterDialog = true"
+                  class="register-link"
                 >
                   还没有账号？立即注册
                 </el-button>
@@ -125,13 +122,12 @@
       </el-card>
     </div>
 
-    <!-- 顾客注册弹窗 -->
     <el-dialog
-        v-model="showRegisterDialog"
-        title=""
-        width="450px"
-        class="register-dialog"
-        :show-close="false"
+      v-model="showRegisterDialog"
+      title=""
+      width="450px"
+      class="register-dialog"
+      :show-close="false"
     >
       <template #header>
         <div class="dialog-header">
@@ -143,43 +139,43 @@
       <el-form :model="registerForm" class="register-form">
         <el-form-item>
           <el-input
-              v-model="registerForm.phone"
-              placeholder="请输入手机号"
-              prefix-icon="Iphone"
-              size="large"
-              clearable
+            v-model="registerForm.phone"
+            placeholder="请输入手机号"
+            prefix-icon="Iphone"
+            size="large"
+            clearable
           />
         </el-form-item>
 
         <el-form-item>
           <el-input
-              v-model="registerForm.customerName"
-              placeholder="请输入姓名"
-              prefix-icon="User"
-              size="large"
-              clearable
+            v-model="registerForm.customerName"
+            placeholder="请输入姓名"
+            prefix-icon="User"
+            size="large"
+            clearable
           />
         </el-form-item>
 
         <el-form-item>
           <el-input
-              v-model="registerForm.password"
-              type="password"
-              placeholder="密码（至少6位，包含大小写字母和数字）"
-              prefix-icon="Lock"
-              show-password
-              size="large"
+            v-model="registerForm.password"
+            type="password"
+            placeholder="密码至少 6 位，包含大小写字母和数字"
+            prefix-icon="Lock"
+            show-password
+            size="large"
           />
         </el-form-item>
 
         <el-form-item>
           <el-input
-              v-model="registerForm.confirmPassword"
-              type="password"
-              placeholder="请再次输入密码"
-              prefix-icon="Lock"
-              show-password
-              size="large"
+            v-model="registerForm.confirmPassword"
+            type="password"
+            placeholder="请再次输入密码"
+            prefix-icon="Lock"
+            show-password
+            size="large"
           />
         </el-form-item>
       </el-form>
@@ -189,7 +185,7 @@
           <el-button @click="showRegisterDialog = false" size="large">取消</el-button>
           <el-button type="primary" @click="handleRegister" size="large">
             <el-icon><Check /></el-icon>
-            注 册
+            注册
           </el-button>
         </div>
       </template>
@@ -218,18 +214,14 @@ import request from '@/api/request'
 const router = useRouter()
 const userStore = useUserStore()
 
-// 登录类型切换
 const loginType = ref('staff')
 
-// 员工登录表单
 const staffForm = reactive({ username: '', password: '' })
 const staffLoading = ref(false)
 
-// 顾客登录表单
 const customerForm = reactive({ username: '', password: '' })
 const customerLoading = ref(false)
 
-// 注册相关
 const showRegisterDialog = ref(false)
 const registerForm = reactive({
   phone: '',
@@ -238,7 +230,14 @@ const registerForm = reactive({
   confirmPassword: ''
 })
 
-// 员工登录 - 发送明文密码（HTTPS保护）
+const routeByRole = (role) => {
+  if (role === 'ADMIN') return '/admin'
+  if (role === 'CASHIER') return '/cashier'
+  if (role === 'KITCHEN') return '/kitchen'
+  if (role === 'WAITER') return '/waiter'
+  return ''
+}
+
 const handleStaffLogin = async () => {
   if (!staffForm.username || !staffForm.password) {
     return ElMessage.warning('请输入用户名和密码')
@@ -249,7 +248,6 @@ const handleStaffLogin = async () => {
     console.log('=== 员工登录 ===')
     console.log('用户名:', staffForm.username)
 
-    // 发送明文密码，后端使用 BCrypt 验证
     const res = await login({
       username: staffForm.username,
       password: staffForm.password
@@ -257,51 +255,43 @@ const handleStaffLogin = async () => {
 
     console.log('员工登录返回:', res)
 
-    if (res && res.token) {
-      userStore.setToken(res.token)
-      userStore.setUserInfo({
-        username: res.username || staffForm.username,
-        role: res.role
-      })
-
-      // 根据角色跳转
-      if (res.role === 'ADMIN') {
-        router.push('/admin')
-      } else if (res.role === 'CASHIER') {
-        router.push('/cashier')
-      } else if (res.role === 'KITCHEN') {
-        router.push('/kitchen')
-      } else if (res.role === 'WAITER') {
-        router.push('/waiter')
-      } else {
-        ElMessage.error('未知角色')
-        return
-      }
-
-      ElMessage.success('登录成功')
-    } else {
+    if (!res?.token) {
       ElMessage.error('登录失败：返回数据异常')
+      return
     }
-  } catch (e) {
-    console.error('登录错误:', e)
-    ElMessage.error(e.message || '登录失败，请检查用户名和密码')
+
+    const targetRoute = routeByRole(res.role)
+    if (!targetRoute) {
+      ElMessage.error('未知角色，无法进入系统')
+      return
+    }
+
+    userStore.setToken(res.token)
+    userStore.setUserInfo({
+      username: res.username || staffForm.username,
+      role: res.role
+    })
+
+    router.push(targetRoute)
+    ElMessage.success('登录成功')
+  } catch (error) {
+    console.error('员工登录错误:', error)
+    ElMessage.error(error.message || '登录失败，请检查用户名和密码')
   } finally {
     staffLoading.value = false
   }
 }
 
-// 顾客登录 - 发送明文密码
 const handleCustomerLogin = async () => {
   if (!customerForm.username || !customerForm.password) {
-    return ElMessage.warning('请输入用户名和密码')
+    return ElMessage.warning('请输入账号和密码')
   }
 
   customerLoading.value = true
   try {
     console.log('=== 顾客登录 ===')
-    console.log('用户名:', customerForm.username)
+    console.log('账号:', customerForm.username)
 
-    // 发送明文密码，后端使用 BCrypt 验证
     const res = await request({
       url: '/member/login',
       method: 'post',
@@ -313,41 +303,40 @@ const handleCustomerLogin = async () => {
 
     console.log('顾客登录返回:', res)
 
-    if (res && res.token) {
-      userStore.setToken(res.token)
-      userStore.setUserInfo({
-        username: res.username || customerForm.username,
-        role: 'CUSTOMER'
-      })
-
-      router.push('/customer')
-      ElMessage.success('登录成功')
-    } else {
+    if (!res?.token) {
       ElMessage.error('登录失败：返回数据异常')
+      return
     }
-  } catch (e) {
-    console.error('顾客登录错误:', e)
-    ElMessage.error(e.message || '登录失败，请检查用户名和密码')
+
+    userStore.setToken(res.token)
+    userStore.setUserInfo({
+      username: res.username || customerForm.username,
+      role: 'CUSTOMER'
+    })
+
+    router.push('/customer')
+    ElMessage.success('登录成功')
+  } catch (error) {
+    console.error('顾客登录错误:', error)
+    ElMessage.error(error.message || '登录失败，请检查账号和密码')
   } finally {
     customerLoading.value = false
   }
 }
 
-// 顾客注册 - 发送明文密码
 const handleRegister = async () => {
   if (!registerForm.phone || !registerForm.customerName || !registerForm.password) {
-    return ElMessage.warning('请填写完整信息')
+    return ElMessage.warning('请填写完整注册信息')
   }
 
   if (registerForm.password !== registerForm.confirmPassword) {
-    return ElMessage.warning('两次密码输入不一致')
+    return ElMessage.warning('两次输入的密码不一致')
   }
 
   if (registerForm.password.length < 6) {
-    return ElMessage.warning('密码长度不能少于6位')
+    return ElMessage.warning('密码长度不能少于 6 位')
   }
 
-  // 密码强度校验
   const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)[a-zA-Z\d]{6,}$/
   if (!passwordRegex.test(registerForm.password)) {
     return ElMessage.warning('密码必须包含大小写字母和数字')
@@ -356,7 +345,6 @@ const handleRegister = async () => {
   try {
     console.log('=== 顾客注册 ===')
 
-    // 发送明文密码，后端使用 BCrypt 加密存储
     const res = await request({
       url: '/member/register/customer',
       method: 'post',
@@ -368,39 +356,36 @@ const handleRegister = async () => {
       }
     })
 
-    console.log('注册返回数据:', res)
+    console.log('顾客注册返回:', res)
 
-    // 获取账号信息（可能是 username、account、customerNo 等字段）
-    const account = res?.username || res?.account || res?.customerNo || res?.userCode || '未知'
+    const account = res?.username || res?.account || res?.customerNo || res?.userCode || '未知账号'
 
     ElMessageBox.alert(
-        `<div style="text-align: center; padding: 20px;">
-        <p style="font-size: 16px; color: #303133; margin-bottom: 15px;">注册成功！</p>
+      `<div style="text-align: center; padding: 20px;">
+        <p style="font-size: 16px; color: #303133; margin-bottom: 15px;">注册成功</p>
         <p style="font-size: 14px; color: #606266; margin-bottom: 10px;">您的顾客账号为：</p>
         <p style="font-size: 28px; font-weight: bold; color: #409eff; letter-spacing: 2px; background: #f0f7ff; padding: 15px; border-radius: 8px; border: 2px dashed #409eff;">${account}</p>
-        <p style="font-size: 12px; color: #909399; margin-top: 15px;">请妥善保管此账号，用于登录系统</p>
+        <p style="font-size: 12px; color: #909399; margin-top: 15px;">请妥善保管该账号，用于后续登录系统。</p>
       </div>`,
-        '注册成功',
-        {
-          confirmButtonText: '我知道了',
-          type: 'success',
-          dangerouslyUseHTMLString: true,
-          callback: () => {
-            showRegisterDialog.value = false
-            // 清空表单
-            registerForm.phone = ''
-            registerForm.customerName = ''
-            registerForm.password = ''
-            registerForm.confirmPassword = ''
-          }
+      '注册成功',
+      {
+        confirmButtonText: '我知道了',
+        type: 'success',
+        dangerouslyUseHTMLString: true,
+        callback: () => {
+          showRegisterDialog.value = false
+          registerForm.phone = ''
+          registerForm.customerName = ''
+          registerForm.password = ''
+          registerForm.confirmPassword = ''
         }
+      }
     )
-  } catch (e) {
-    console.error('注册失败:', e)
-    ElMessage.error(e.message || '注册失败，请稍后重试')
+  } catch (error) {
+    console.error('顾客注册失败:', error)
+    ElMessage.error(error.message || '注册失败，请稍后重试')
   }
 }
-
 </script>
 
 <style scoped>
@@ -419,7 +404,6 @@ const handleRegister = async () => {
   overflow: hidden;
 }
 
-/* 背景动画形状 */
 .bg-shapes {
   position: absolute;
   width: 100%;
@@ -471,7 +455,6 @@ const handleRegister = async () => {
   }
 }
 
-/* 登录包装器 */
 .login-wrapper {
   position: relative;
   z-index: 1;
@@ -480,7 +463,6 @@ const handleRegister = async () => {
   padding: 20px;
 }
 
-/* 头部区域 */
 .login-header {
   text-align: center;
   margin-bottom: 32px;
@@ -530,7 +512,6 @@ const handleRegister = async () => {
   text-transform: uppercase;
 }
 
-/* 登录卡片 - 玻璃态效果 */
 .login-card {
   background: rgba(255, 255, 255, 0.9);
   backdrop-filter: blur(24px);
@@ -555,7 +536,6 @@ const handleRegister = async () => {
   padding: 42px 42px 34px;
 }
 
-/* Tab 样式优化 */
 .login-tabs :deep(.el-tabs__header) {
   margin-bottom: 26px;
 }
@@ -591,7 +571,6 @@ const handleRegister = async () => {
   gap: 8px;
 }
 
-/* 表单样式 */
 .login-form {
   margin-top: 20px;
 }
@@ -621,7 +600,6 @@ const handleRegister = async () => {
   font-size: 15px;
 }
 
-/* 登录按钮 */
 .login-btn {
   width: 100%;
   height: 54px;
@@ -647,7 +625,6 @@ const handleRegister = async () => {
   transform: translateY(0);
 }
 
-/* 注册链接 */
 .register-link {
   width: 100%;
   color: #3f68eb;
@@ -660,7 +637,6 @@ const handleRegister = async () => {
   color: #1f56d6;
 }
 
-/* 注册对话框 */
 .register-dialog :deep(.el-dialog) {
   border-radius: 20px;
   overflow: hidden;
@@ -709,7 +685,6 @@ const handleRegister = async () => {
   border-radius: 10px;
 }
 
-/* 响应式设计 */
 @media (max-width: 768px) {
   .login-wrapper {
     padding: 8px;

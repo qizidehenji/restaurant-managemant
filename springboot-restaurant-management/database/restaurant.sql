@@ -1,17 +1,17 @@
 /*
  Navicat Premium Dump SQL
 
- Source Server         : localhost
+ Source Server         : local-dev
  Source Server Type    : MySQL
  Source Server Version : 80045 (8.0.45)
- Source Host           : localhost:3306
+ Source Host           : 127.0.0.1:3306
  Source Schema         : restaurant
 
  Target Server Type    : MySQL
  Target Server Version : 80045 (8.0.45)
  File Encoding         : 65001
 
- Date: 03/05/2026 11:26:54
+ Date: 15/05/2026 22:13:27
 */
 
 SET NAMES utf8mb4;
@@ -50,7 +50,7 @@ CREATE TABLE `customer`  (
   UNIQUE INDEX `customer_account`(`customer_account` ASC) USING BTREE,
   UNIQUE INDEX `phone`(`phone` ASC) USING BTREE,
   INDEX `idx_customer_phone`(`phone` ASC) USING BTREE
-) ENGINE = InnoDB AUTO_INCREMENT = 18 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '顾客表' ROW_FORMAT = Dynamic;
+) ENGINE = InnoDB AUTO_INCREMENT = 20 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '顾客表' ROW_FORMAT = Dynamic;
 
 -- ----------------------------
 -- Table structure for customer_consume_record
@@ -70,7 +70,7 @@ CREATE TABLE `customer_consume_record`  (
   CONSTRAINT `customer_consume_record_ibfk_2` FOREIGN KEY (`order_id`) REFERENCES `order_info` (`id`) ON DELETE CASCADE ON UPDATE RESTRICT,
   CONSTRAINT `fk_consume_member` FOREIGN KEY (`member_id`) REFERENCES `member` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
   CONSTRAINT `fk_consume_order` FOREIGN KEY (`order_id`) REFERENCES `order_info` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
-) ENGINE = InnoDB AUTO_INCREMENT = 43 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '消费记录' ROW_FORMAT = Dynamic;
+) ENGINE = InnoDB AUTO_INCREMENT = 50 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '消费记录' ROW_FORMAT = Dynamic;
 
 -- ----------------------------
 -- Table structure for dish
@@ -119,7 +119,7 @@ CREATE TABLE `member`  (
   INDEX `idx_member_account`(`account` ASC) USING BTREE,
   INDEX `idx_member_phone`(`phone` ASC) USING BTREE,
   CONSTRAINT `member_ibfk_1` FOREIGN KEY (`level_id`) REFERENCES `member_level` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT
-) ENGINE = InnoDB AUTO_INCREMENT = 58 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '会员表' ROW_FORMAT = Dynamic;
+) ENGINE = InnoDB AUTO_INCREMENT = 65 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '会员表' ROW_FORMAT = Dynamic;
 
 -- ----------------------------
 -- Table structure for member_bill
@@ -136,7 +136,7 @@ CREATE TABLE `member_bill`  (
   `create_time` datetime NULL DEFAULT CURRENT_TIMESTAMP COMMENT '操作时间',
   `remark` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NULL DEFAULT NULL COMMENT '备注',
   PRIMARY KEY (`id`) USING BTREE
-) ENGINE = InnoDB AUTO_INCREMENT = 78 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci ROW_FORMAT = Dynamic;
+) ENGINE = InnoDB AUTO_INCREMENT = 86 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci ROW_FORMAT = Dynamic;
 
 -- ----------------------------
 -- Table structure for member_level
@@ -178,8 +178,12 @@ CREATE TABLE `order_info`  (
   `pay_type` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL,
   `points_added` int NULL DEFAULT 0,
   `cashier_id` bigint NULL DEFAULT NULL,
-  `order_status` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT 'UNPAID',
+  `order_status` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT '0',
   `create_time` datetime NULL DEFAULT CURRENT_TIMESTAMP,
+  `order_remark` varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL,
+  `remind_count` int NOT NULL DEFAULT 0,
+  `last_remind_time` datetime NULL DEFAULT NULL,
+  `last_remind_by` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NULL DEFAULT NULL,
   `pay_time` datetime NULL DEFAULT NULL,
   `start_time` datetime NULL DEFAULT NULL COMMENT '开始制作时间',
   `complete_time` datetime NULL DEFAULT NULL COMMENT '制作完成时间',
@@ -189,7 +193,7 @@ CREATE TABLE `order_info`  (
   INDEX `idx_order_member`(`member_id` ASC) USING BTREE,
   CONSTRAINT `order_info_ibfk_1` FOREIGN KEY (`member_id`) REFERENCES `member` (`id`) ON DELETE SET NULL ON UPDATE RESTRICT,
   CONSTRAINT `order_info_ibfk_2` FOREIGN KEY (`cashier_id`) REFERENCES `restaurant_staff` (`id`) ON DELETE SET NULL ON UPDATE RESTRICT
-) ENGINE = InnoDB AUTO_INCREMENT = 50 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '订单（账单）' ROW_FORMAT = Dynamic;
+) ENGINE = InnoDB AUTO_INCREMENT = 61 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '订单（账单）' ROW_FORMAT = Dynamic;
 
 -- ----------------------------
 -- Table structure for order_item
@@ -207,7 +211,7 @@ CREATE TABLE `order_item`  (
   INDEX `idx_order_item_order`(`order_id` ASC) USING BTREE,
   CONSTRAINT `order_item_ibfk_1` FOREIGN KEY (`order_id`) REFERENCES `order_info` (`id`) ON DELETE CASCADE ON UPDATE RESTRICT,
   CONSTRAINT `order_item_ibfk_2` FOREIGN KEY (`dish_id`) REFERENCES `dish` (`id`) ON DELETE RESTRICT ON UPDATE RESTRICT
-) ENGINE = InnoDB AUTO_INCREMENT = 105 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '订单明细（账单）' ROW_FORMAT = Dynamic;
+) ENGINE = InnoDB AUTO_INCREMENT = 124 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '订单明细（账单）' ROW_FORMAT = Dynamic;
 
 -- ----------------------------
 -- Table structure for pay_record
@@ -231,7 +235,7 @@ CREATE TABLE `pay_record`  (
   INDEX `idx_table_no`(`table_no` ASC) USING BTREE,
   CONSTRAINT `fk_pay_member` FOREIGN KEY (`member_id`) REFERENCES `member` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
   CONSTRAINT `fk_pay_order` FOREIGN KEY (`order_no`) REFERENCES `order_info` (`order_no`) ON DELETE RESTRICT ON UPDATE CASCADE
-) ENGINE = InnoDB AUTO_INCREMENT = 47 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '统一支付清单表' ROW_FORMAT = Dynamic;
+) ENGINE = InnoDB AUTO_INCREMENT = 57 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '统一支付清单表' ROW_FORMAT = Dynamic;
 
 -- ----------------------------
 -- Table structure for recharge_record
@@ -250,7 +254,21 @@ CREATE TABLE `recharge_record`  (
   INDEX `operator_staff_id`(`operator_staff_id` ASC) USING BTREE,
   CONSTRAINT `recharge_record_ibfk_1` FOREIGN KEY (`member_id`) REFERENCES `member` (`id`) ON DELETE CASCADE ON UPDATE RESTRICT,
   CONSTRAINT `recharge_record_ibfk_2` FOREIGN KEY (`operator_staff_id`) REFERENCES `restaurant_staff` (`id`) ON DELETE SET NULL ON UPDATE RESTRICT
-) ENGINE = InnoDB AUTO_INCREMENT = 32 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '充值记录' ROW_FORMAT = Dynamic;
+) ENGINE = InnoDB AUTO_INCREMENT = 33 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '充值记录' ROW_FORMAT = Dynamic;
+
+-- ----------------------------
+-- Table structure for restaurant_business_status
+-- ----------------------------
+DROP TABLE IF EXISTS `restaurant_business_status`;
+CREATE TABLE `restaurant_business_status`  (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `manual_mode` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL DEFAULT 'AUTO',
+  `business_date` date NULL DEFAULT NULL,
+  `delay_until` datetime NULL DEFAULT NULL,
+  `updated_by` bigint NULL DEFAULT NULL,
+  `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`) USING BTREE
+) ENGINE = InnoDB AUTO_INCREMENT = 2 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_general_ci ROW_FORMAT = Dynamic;
 
 -- ----------------------------
 -- Table structure for restaurant_staff
@@ -270,7 +288,7 @@ CREATE TABLE `restaurant_staff`  (
   `update_time` datetime NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间 修改自动刷新',
   PRIMARY KEY (`id`) USING BTREE,
   UNIQUE INDEX `staff_account`(`staff_account` ASC) USING BTREE
-) ENGINE = InnoDB AUTO_INCREMENT = 50 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '员工表' ROW_FORMAT = Dynamic;
+) ENGINE = InnoDB AUTO_INCREMENT = 55 CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = '员工表' ROW_FORMAT = Dynamic;
 
 -- ----------------------------
 -- Table structure for sys_role

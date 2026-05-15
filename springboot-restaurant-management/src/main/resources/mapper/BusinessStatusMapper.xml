@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.work.restaurant.module.business.mapper.BusinessStatusMapper">
+
+    <resultMap id="BusinessStatusMap" type="com.work.restaurant.module.business.entity.BusinessStatusConfig">
+        <id column="id" property="id"/>
+        <result column="manual_mode" property="manualMode"/>
+        <result column="business_date" property="businessDate"/>
+        <result column="delay_until" property="delayUntil"/>
+        <result column="updated_by" property="updatedBy"/>
+        <result column="updated_at" property="updatedAt"/>
+    </resultMap>
+
+    <select id="findCurrent" resultMap="BusinessStatusMap">
+        select *
+        from restaurant_business_status
+        order by id asc
+        limit 1
+    </select>
+
+    <insert id="insert" parameterType="com.work.restaurant.module.business.entity.BusinessStatusConfig"
+            useGeneratedKeys="true" keyProperty="id">
+        insert into restaurant_business_status (manual_mode, business_date, delay_until, updated_by)
+        values (#{manualMode}, #{businessDate}, #{delayUntil}, #{updatedBy})
+    </insert>
+
+    <update id="update" parameterType="com.work.restaurant.module.business.entity.BusinessStatusConfig">
+        update restaurant_business_status
+        set manual_mode = #{manualMode},
+            business_date = #{businessDate},
+            delay_until = #{delayUntil},
+            updated_by = #{updatedBy}
+        where id = #{id}
+    </update>
+
+</mapper>

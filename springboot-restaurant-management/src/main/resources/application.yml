@@ -1,58 +1,43 @@
 spring:
-  # 数据库配置
   datasource:
-    url: jdbc:mysql://localhost:3306/restaurant?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
-    username: root
-    password: ${DB_PASSWORD:your_password}
-
-  # 文件上传配置
+    url: ${DB_URL:jdbc:mysql://localhost:3306/restaurant?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai}
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:change_me}
   servlet:
     multipart:
       max-file-size: 10MB
       max-request-size: 100MB
-
-  # JWT配置
   jwt:
-    secret-key: ${JWT_SECRET:your_jwt_secret_key_here_minimum_32_chars}
+    secret-key: ${JWT_SECRET:replace-this-with-a-secure-32-char-secret}
     expire-time: ${JWT_EXPIRE_TIME:10800000}
 
-# 阿里云OSS配置
 aliyun:
   oss:
-    # 使用二级域名（不要加bucket名称）
     endpoint: ${ALIYUN_OSS_ENDPOINT:https://oss-cn-beijing.aliyuncs.com}
-    # 建议加上单引号,防止特殊字符被 YAML 误解析
-    accessKeyId: '${ALIYUN_ACCESS_KEY_ID:your_access_key_id}'
-    accessKeySecret: '${ALIYUN_ACCESS_KEY_SECRET:your_access_key_secret}'
-    bucketName: ${ALIYUN_OSS_BUCKET}
-    urlPrefix: ${ALIYUN_OSS_URL_PREFIX:https://${ALIYUN_OSS_BUCKET}.oss-cn-beijing.aliyuncs.com/}
-    # 企业级配置
+    accessKeyId: ${ALIYUN_ACCESS_KEY_ID:your_access_key_id}
+    accessKeySecret: ${ALIYUN_ACCESS_KEY_SECRET:your_access_key_secret}
+    bucketName: ${ALIYUN_OSS_BUCKET:your-bucket-name}
+    urlPrefix: ${ALIYUN_OSS_URL_PREFIX:https://your-bucket-name.oss-cn-beijing.aliyuncs.com/}
     max-connections: 100
     connection-timeout: 5000
     socket-timeout: 5000
     max-error-retry: 3
     validate-credentials: true
-    # 文件限制配置
     max-file-size: 10485760
     allowed-image-types: jpg,jpeg,png,gif,bmp,webp
     allowed-file-types: jpg,jpeg,png,gif,bmp,webp,pdf,doc,docx,xls,xlsx,txt
-    # ... 其他配置 ...
-    requester-pays: false  # 是否启用请求者付费模式
+    requester-pays: false
 
-
-# MyBatis配置
 mybatis:
   mapper-locations: classpath:mapper/*.xml
   configuration:
     map-underscore-to-camel-case: true
     log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
 
-
-# 服务器配置
 server:
   port: 8080
   servlet:
-    context-path: /  # 根路径，可改为 /api 等
+    context-path: /
   tomcat:
     threads:
       max: 200

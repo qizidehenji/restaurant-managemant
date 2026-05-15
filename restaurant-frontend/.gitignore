@@ -20,18 +20,5 @@ dist-ssr
 *.suo
 *.ntvs*
 *.njsproj
-*.njsproj.user
 *.sln
 *.sw?
-
-# 环境变量文件
-.env
-.env.local
-.env.*.local
-
-# 测试覆盖率
-coverage
-
-# 临时文件
-*.tmp
-*.temp

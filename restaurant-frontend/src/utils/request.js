@@ -1,11 +1,20 @@
 import axios from 'axios'
 import { ElMessage } from 'element-plus'
 
-// 从环境变量获取 API 基础地址
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080'
+const getApiBaseUrl = () => {
+    if (import.meta.env.VITE_API_BASE_URL) {
+        return import.meta.env.VITE_API_BASE_URL
+    }
+
+    if (!import.meta.env.PROD) {
+        return '/api'
+    }
+
+    return '/api'
+}
 
 const service = axios.create({
-    baseURL: API_BASE_URL,
+    baseURL: getApiBaseUrl(),
     timeout: 5000
 })
 

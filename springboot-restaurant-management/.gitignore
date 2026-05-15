@@ -63,3 +63,12 @@ coverage/
 .env
 .env.local
 .env.*.local
+src/main/resources/application-local.yml
+src/main/resources/application-local.yaml
+src/main/resources/application-dev.yml
+src/main/resources/application-dev.yaml
+
+# 运行日志
+*.out
+*.out.log
+boot.out.log
